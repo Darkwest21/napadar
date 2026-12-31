@@ -17,7 +17,10 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.speech.RecognizerIntent
 import android.view.WindowInsets
+import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -36,8 +39,11 @@ class MainActivity : Activity() {
     @Volatile private var updating = false
     private var away = false
     private var asking = false
+    private var files: ValueCallback<Array<Uri>>? = null
 
     inner class Bridge {
+        @JavascriptInterface fun saveImage(b64: String): String = Images.save(applicationContext, b64)
+
         @JavascriptInterface fun load(): String = Store.load(applicationContext)
 
         @JavascriptInterface
@@ -174,18 +180,25 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 6) {
+            // po výběru obrázku se nic nezamyká ani nenačítá znovu; odpovědět se musí i po zrušení
+            away = false
+            files?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            files = null
+            return
+        }
         if (resultCode != RESULT_OK) return
         try {
             val uri = data?.data
             when (requestCode) {
                 2 -> js("window.napAuthDone&&napAuthDone(true)")
                 3 -> if (uri != null) {
-                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.load(this).toByteArray()) }
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Images.pack(this, Store.load(this)).toByteArray()) }
                     Toast.makeText(this, "Záloha uložena.", Toast.LENGTH_LONG).show()
                 }
                 4 -> if (uri != null) {
                     val s = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-                    js("window.napImported&&napImported(" + JSONObject.quote(s) + ")")
+                    js("window.napImported&&napImported(" + JSONObject.quote(Images.unpack(this, s)) + ")")
                 }
                 5 -> {
                     val t = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
@@ -230,10 +243,23 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.settings.textZoom = 100
         web.addJavascriptInterface(Bridge(), "NapApp")
-        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebUpdate.handler(applicationContext)).build()
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebUpdate.handler(applicationContext))
+            .addPathHandler("/img/", WebViewAssetLoader.InternalStoragePathHandler(applicationContext, Images.dir(applicationContext))).build()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(req.url)
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean = req.url.host != HOST
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                files?.onReceiveValue(null)
+                files = callback
+                try { startActivityForResult(params.createIntent(), 6) } catch (e: Exception) {
+                    files = null
+                    Toast.makeText(this@MainActivity, "Výběr obrázku tenhle telefon neumí.", Toast.LENGTH_LONG).show()
+                    return false
+                }
+                return true
+            }
         }
         val bg = android.graphics.Color.parseColor("#151624")
         web.setBackgroundColor(bg)
@@ -261,6 +287,7 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) take(intent)
         loadWeb()
         Remind.sync(this)
+        Images.clean(this)
     }
 
     override fun onStop() {

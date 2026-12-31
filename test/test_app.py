@@ -52,6 +52,19 @@ with sync_playwright() as p:
     g.fill("#search", ""); g.click(".card"); assert g.locator("text=Odemknout").count() == 1
     g.click("[aria-label=Zpět]"); g.click("[data-a=menu]") if g.locator("[data-a=menu]").count() else None
     g.click("text=Aktualizace"); assert "Co je nového" in g.inner_text("footer")
+    # obrázek: vložit, přetáhnout, zvětšit, smazat
+    import base64
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8IAgJ3ZB0lAAAAAElFTkSuQmCC")
+    g.reload(); g.click("text=+ Nápad"); g.fill("#title", "Obrázky"); g.fill("#next", "text"); g.press("#next", "Enter")
+    with g.expect_file_chooser() as fc: g.click("[data-a=img]")
+    fc.value.set_files({"name": "a.png", "mimeType": "image/png", "buffer": png})
+    g.wait_for_selector(".pic img"); assert g.locator(".rows > *").first.locator(".pic").count() == 1
+    a, z = g.locator(".grip").nth(0).bounding_box(), g.locator(".rows > *").nth(1).bounding_box()
+    g.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2); g.mouse.down(); g.mouse.move(a["x"] + 20, z["y"] + z["height"] - 2, steps=12); g.mouse.up()
+    assert g.locator(".rows > *").nth(1).locator(".pic").count() == 1
+    g.click(".pic"); assert g.locator("#view img").is_visible(); g.click("#view"); assert not g.locator("#view").is_visible()
+    g.reload(); g.click(".card >> text=Obrázky"); assert g.locator(".pic img").count() == 1
+    g.click("[data-a=imgdel]"); g.click("[data-a=imgdel]"); assert g.locator(".pic").count() == 0 and g.locator(".pt .body").all_inner_texts() == ["text"]
     assert not err, err
     b.close()
 print("OK")
