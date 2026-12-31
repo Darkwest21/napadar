@@ -24,13 +24,14 @@ with sync_playwright() as p:
     first = body()
     drag(3, 0); assert body() == [first[3]] + first[:3], body()
     drag(0, 3); assert body() == first, body()
-    drag(3, 2); g.click(".pt .body >> nth=2"); g.fill("#pedit", "easter egg: nová mapa"); g.click("[data-a=pok]")
-    assert body()[2] == "easter egg: nová mapa", body()
-    g.click("[data-a=pdone] >> nth=0"); assert g.locator(".pt.done").count() == 1
-    g.click(".pt .body >> nth=3"); g.click("[data-a=pbranch]"); assert g.locator(".card").count() == 1 and len(body()) == 3
-    g.click(".card"); g.click("[data-a=menu]"); g.click("text=Vrátit mezi nápady"); assert g.locator(".card").count() == 0 and len(body()) == 4 and body()[-1] == "rozsáhlejší mapy", body()
-    g.click(".pt .body >> nth=3"); g.click("[data-a=pbranch]")
-    g.click(".pt .body >> nth=2"); g.click("[data-a=pdel]"); g.click("[data-a=pdel]"); assert len(body()) == 2
+    drag(3, 2); g.click(".pen >> nth=2"); g.fill("#pedit", "easter egg: nová mapa"); g.click(".pen >> nth=2")
+    assert body()[2] == "easter egg: nová mapa" and g.locator("#pedit").count() == 0, body()
+    g.click(".pt .body >> nth=0"); assert g.locator(".pt.done").count() == 1
+    g.screenshot(path="/tmp/napadar.png")
+    g.click(".pen >> nth=2"); g.screenshot(path="/tmp/napadar-edit.png"); g.fill("#pedit", ""); g.click(".pen >> nth=2"); assert len(body()) == 3, body()
+    g.click("[data-a=menu]"); g.click("text=+ Větev"); g.fill("#title", "Mapy"); g.fill("#next", "brod"); g.click("[data-a=padd]"); g.click("[aria-label=Zpět]")
+    assert g.locator(".card b").all_inner_texts() == ["Mapy"] and g.locator(".card span").count() == 0
+    g.click(".card"); g.click("[data-a=menu]"); g.click("text=Vrátit mezi nápady"); assert len(body()) == 5 and g.locator(".card").count() == 0, body()
     g.click("[data-a=menu]"); g.click("text=+ Seznam"); g.fill("#title", "Nákup"); g.fill("#draft", "mléko"); g.press("#draft", "Enter"); g.click("[data-a=tick]"); g.fill("#draft", "chleba"); g.press("#draft", "Enter"); drag(1, 0); assert g.locator(".todo .lbl").all_inner_texts() == ["chleba", "mléko"]
     g.click("[aria-label=Zpět]"); g.click("[aria-label=Zpět]"); g.reload()
     g.fill("#search", "mléko"); assert g.locator(".card b").all_inner_texts() == ["Nákup"]

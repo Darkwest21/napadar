@@ -23,11 +23,10 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .tabs button{border-radius:12px;font-size:14px;font-weight:700;color:#a3a6c4}
 .tabs button.on,.tools button.on{background:#383b5a;color:#eeeefa}
 .grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:8px 16px 14px}
-.card{position:relative;margin-top:12px;min-height:108px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:left;border:2px solid;border-radius:14px;background:#23253a;overflow-wrap:anywhere}
+.card{position:relative;margin-top:12px;min-height:50px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;border:2px solid;border-radius:14px;background:#23253a;overflow-wrap:anywhere}
 .card.folder{border-top-left-radius:0}
 .card.folder i{position:absolute;left:-2px;top:-14px;width:62px;height:14px;border-radius:9px 9px 0 0;background:currentColor}
 .card b{color:#eeeefa;font-size:17px}
-.card span{color:#c6c8e0;font-size:13px;white-space:pre-line}
 .card small{font-size:12px}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .tools button{border-radius:10px;font-size:13px;background:#23253a}
@@ -36,16 +35,15 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 #title{flex:1;min-width:0;height:46px;border:0;background:transparent;font-size:22px;font-weight:700}
 #text{flex:1 0 260px;margin:0;resize:none;padding:14px 18px;font-size:17px;line-height:1.6;border:0;border-radius:0;background:transparent;outline:none}
 .ico{width:44px;flex:none;font-size:24px;color:#f5b942}
-.pt{display:flex;align-items:flex-start;margin:0 8px;border-bottom:1px solid #2a2d45}
-.pt .dot{width:36px;height:34px;flex:none;font-size:20px}
-.pt .body{flex:1;text-align:left;padding:6px 8px 6px 0;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.pt{display:flex;align-items:center;margin:0 8px;border-bottom:1px solid #2a2d45}
+.pt .body{flex:1;min-height:40px;text-align:left;padding:6px 4px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.pen{flex:none;width:44px;height:42px;display:flex;align-items:center;justify-content:center;color:#a3a6c4}
+.pen.on{color:#f5b942;background:#2d3050;border-radius:10px}
 .pt.done .body{text-decoration:line-through;color:#a3a6c4}
 .pt textarea{flex:1;min-width:0;margin:3px 8px 3px 0;padding:3px 8px;font-size:16px;line-height:1.35;resize:none}
 .rows{position:relative}
 .grip{flex:none;align-self:stretch;width:40px;min-height:34px;display:flex;align-items:center;justify-content:center;color:#a3a6c4;font-size:20px;touch-action:none;user-select:none;cursor:grab}
 .pt.drag,.todo.drag{position:relative;z-index:2;background:#2d3050;border-radius:10px;box-shadow:0 6px 18px #0008}
-.ptools{display:flex;justify-content:flex-end;gap:6px;margin:6px 16px 4px}
-.ptools button{border-radius:10px;background:#23253a;font-size:13px;padding:0 12px}
 .composer{flex:none;display:flex;gap:8px;align-items:flex-end;padding:10px 16px;border-top:1px solid #383b5a}
 .composer textarea{flex:1;min-width:0;height:48px;max-height:140px;resize:none;padding:11px 14px;font-size:16px;line-height:1.4}
 .composer .btn{height:48px;width:56px;font-size:24px}
@@ -69,6 +67,7 @@ footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["5","31. 12. 2026",["Na úvodu jen názvy, karty jsou menší.","Klepnutím na text ho škrtneš, upravit jde přes propisku vpravo (dalším stiskem potvrdíš).","≡ na přetahování je vlevo."]],
 ["4","31. 12. 2026",["Nápady i položky seznamu jdou přetáhnout za ≡.","Větev jde vrátit: otevři ji, ⋮ → Vrátit mezi nápady."]],
 ["3","31. 12. 2026",["Menší mezery mezi nápady, na obrazovku se jich vejde víc."]],
 ["2","31. 12. 2026",["Přehlednější nápady: každý nápad je samostatný řádek, jde upravit, odškrtnout, přesunout nebo z něj udělat větev.","Tlačítka jsou schovaná pod ⋮, psaní bez linek a rámečku."]],
@@ -112,9 +111,9 @@ function cards(){
   ids.sort((a,b)=>{const x=D.items[a],y=D.items[b];if(x.pin!==y.pin)return x.pin?-1:1;return S.sort?x.title.localeCompare(y.title,'cs'):y.at-x.at});
   if(!ids.length)return home?'<div class="pad mu" style="grid-column:1/-1">'+(q||S.tab?'Nic nenalezeno.':'Zatím tu nic není. Dole přidej první nápad, poznámku nebo seznam.')+'</div>':'';
   return ids.map(k=>{const x=D.items[k];
-    const prev=x.lock?'zamčeno':x.kind==='seznam'?x.todos.slice(0,3).map(t=>(t.d?'☑ ':'☐ ')+t.t).join('\n'):x.text.slice(0,60);
-    const meta=[x.pin?'připnuto':'',when(x.remind),x.kind==='napad'&&x.kids.length?'větve: '+x.kids.length:''].filter(Boolean).join(' · ');
-    return `<button class="card ${x.kind==='napad'?'folder':''}" style="color:${COL[x.color]}" data-a="open" data-id="${k}">${x.kind==='napad'?'<i></i>':''}<b>${esc(x.title||'bez názvu')}</b><span>${esc(prev)}</span><small>${esc(meta)}</small></button>`}).join('');
+    const name=x.title||(!x.lock&&x.text.replace(/^[•✓] /,'').split('\n')[0].slice(0,40))||'bez názvu';
+    const meta=[x.lock?'zamčeno':'',x.pin?'připnuto':'',when(x.remind),x.kind==='napad'&&x.kids.length?'větve: '+x.kids.length:''].filter(Boolean).join(' · ');
+    return `<button class="card ${x.kind==='napad'?'folder':''}" style="color:${COL[x.color]}" data-a="open" data-id="${k}">${x.kind==='napad'?'<i></i>':''}<b>${esc(name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</button>`}).join('');
 }
 const addBar=()=>'<div class="add"><button class="btn full" data-a="new" data-k="napad">+ Nápad</button><button class="btn" data-a="new" data-k="poznamka">+ Poznámka</button><button class="btn" data-a="new" data-k="seznam">+ Seznam</button></div>';
 function footer(){
@@ -160,12 +159,12 @@ function render(){
       h+='</header><main>';
       if(x.kind==='napad'){
         if(x.kids.length)h+=`<div class="grid">${cards()}</div>`;
-        h+='<div class="rows">'+x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}" data-i="${i}"><button class="dot" role="checkbox" aria-checked="${q.d}" aria-label="Hotovo" data-a="pdone" data-i="${i}" style="color:${c}">${q.d?'✓':'•'}</button>`+
-          (S.edit===i?`<textarea id="pedit" aria-label="Upravit nápad">${esc(q.t)}</textarea></div><div class="ptools"><button data-a="pbranch">Do větve</button><button style="color:#ff9d8c" data-a="pdel">${S.confirm==='pt'?'Opravdu?':'Smazat'}</button><button class="am" data-a="pok">Hotovo</button></div>`
-          :`<button class="body" data-a="pedit" data-i="${i}">${esc(q.t)}</button>${S.edit===null?GRIP:''}</div>`)).join('')+'</div>';
+        h+='<div class="rows">'+x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}" data-i="${i}">${S.edit===null?GRIP:'<span class="grip" style="visibility:hidden">≡</span>'}`+
+          (S.edit===i?`<textarea id="pedit" rows="1" aria-label="Upravit nápad">${esc(q.t)}</textarea>`:`<button class="body" aria-pressed="${q.d}" data-a="pdone" data-i="${i}">${esc(q.t)}</button>`)+
+          `<button class="pen ${S.edit===i?'on':''}" aria-label="${S.edit===i?'Potvrdit úpravu':'Upravit'}" aria-pressed="${S.edit===i}" data-a="pen" data-i="${i}">${pen(S.edit===i)}</button></div>`).join('')+'</div>';
         if(!x.points.length&&!x.kids.length)h+='<div class="pad mu">Napiš první nápad do políčka dole.</div>';
       }else if(x.kind==='seznam'){
-        h+='<div class="rows">'+x.todos.map((t,i)=>`<div class="todo ${t.d?'done':''}" data-i="${i}"><button class="t" role="checkbox" aria-checked="${t.d}" data-a="tick" data-i="${i}"><span class="box" style="border-color:${c};${t.d?'background:'+c+';color:#151624':''}">${t.d?'✓':''}</span><span class="lbl">${esc(t.t)}</span></button><button aria-label="Smazat položku" class="mu" style="width:44px" data-a="untodo" data-i="${i}">✕</button>${GRIP}</div>`).join('')+'</div>';
+        h+='<div class="rows">'+x.todos.map((t,i)=>`<div class="todo ${t.d?'done':''}" data-i="${i}">${GRIP}<button class="t" role="checkbox" aria-checked="${t.d}" data-a="tick" data-i="${i}"><span class="box" style="border-color:${c};${t.d?'background:'+c+';color:#151624':''}">${t.d?'✓':''}</span><span class="lbl">${esc(t.t)}</span></button><button aria-label="Smazat položku" class="mu" style="width:44px" data-a="untodo" data-i="${i}">✕</button></div>`).join('')+'</div>';
         h+='<div class="row pad"><input id="draft" aria-label="Nová položka" placeholder="nová položka" style="flex:1;min-width:0;height:44px;padding:0 12px"><button class="btn full" data-a="addtodo">Přidat</button></div>';
       }else h+=`<textarea id="text" aria-label="Text" placeholder="Piš sem…">${esc(x.text)}</textarea>`;
       h+='</main>';
@@ -178,9 +177,11 @@ function render(){
   render.last=id+S.trash;
   document.querySelectorAll('#pedit,#next').forEach(grow);
 }
-function grow(e){e.style.height='auto';e.style.height=Math.max(48,e.scrollHeight+2)+'px'}
+function grow(e){e.style.height='auto';e.style.height=Math.max(e.id==='next'?48:30,e.scrollHeight+2)+'px'}
 // konec úprav bodu; prázdný bod se zahodí
 function closePoint(){const x=D.items[cur()];if(S.edit!==null&&x&&x.points&&x.points[S.edit]&&!x.points[S.edit].t.trim()){x.points.splice(S.edit,1);setPoints(x)}S.edit=null;S.confirm=''}
+// propiska: vypnutá má tlačítko nahoře, zapnutá ho má zamáčknuté a venku hrot
+const pen=on=>`<svg width="16" height="34" viewBox="0 0 16 34" aria-hidden="true" fill="currentColor"><rect x="6" y="${on?4:0}" width="4" height="${on?2:5}" rx="1"/><rect x="4.5" y="7" width="7" height="3" rx="1"/><path d="M4.5 11h7v14h-7z"/><path d="M12.5 8h1.5v12h-1.5v-2h.3V10h-.3z"/><path d="${on?'M4.5 26h7L8.8 32h-1.6z':'M4.5 26h7l-1.5 3.5H6z'}"/>${on?'<rect x="7.4" y="31.5" width="1.2" height="2.5"/>':''}</svg>`;
 const GRIP='<span class="grip" aria-label="Přetáhnout">≡</span>';
 function canUnbranch(id){const p=parentOf(id),x=D.items[id];return x.kind==='napad'&&!x.lock&&p&&p!=='root'&&D.items[p].kind==='napad'}
 // přetažení za ≡ (jako v Receptáři): řádek jede pod prstem, ostatní uskočí a po puštění zacvakne
@@ -244,17 +245,15 @@ const A={
   new:b=>create(b.dataset.k),
   menu:()=>{S.menu=!S.menu;S.colors=S.remind=false;render()},
   padd:()=>{const id=cur(),x=D.items[id],t=(S.draft[id]||'').trim();if(!t)return;closePoint();x.points.push({t,d:false});delete S.draft[id];setPoints(x);render();$('main').scrollTop=$('main').scrollHeight;$('#next').focus()},
-  pedit:b=>{const i=+b.dataset.i,x=D.items[cur()],q=x.points[i];closePoint();S.edit=x.points.indexOf(q);S.menu=false;render();$('#pedit').focus()},
-  pok:()=>{closePoint();render()},
-  pdone:b=>{const x=D.items[cur()],q=x.points[+b.dataset.i];q.d=!q.d;setPoints(x);render()},
+  pen:b=>{const x=D.items[cur()],i=+b.dataset.i,q=x.points[i],same=S.edit===i,was=S.edit!==null&&!x.points[S.edit].t.trim();closePoint();
+    if(same){if(was)toast('Prázdný nápad smazán');return render()}
+    S.edit=x.points.indexOf(q);S.menu=false;render();const e=$('#pedit');e.focus();e.setSelectionRange(e.value.length,e.value.length)},
+  pdone:b=>{const x=D.items[cur()],q=x.points[+b.dataset.i];closePoint();q.d=!q.d;setPoints(x);render()},
   unbranch:()=>{const id=cur(),p=parentOf(id),x=D.items[id],par=D.items[p],t=x.title.trim(),pts=x.points.slice();
     if(t&&!(pts.length&&pts[0].t.startsWith(t)))pts.unshift({t,d:false});
     par.points.push(...pts);par.kids=par.kids.filter(k=>k!==id).concat(x.kids);delete D.items[id];S.stack.pop();S.menu=S.colors=S.remind=false;S.edit=null;setPoints(par);render();
     $('main').scrollTop=$('main').scrollHeight;toast('Vráceno na konec seznamu')},
   pdel:()=>{if(S.confirm!=='pt'){S.confirm='pt';return render()}const x=D.items[cur()];x.points.splice(S.edit,1);S.edit=null;S.confirm='';setPoints(x);render()},
-  pbranch:()=>{const x=D.items[cur()],q=x.points[S.edit];if(!q.t.trim())return;const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),first=q.t.trim().split('\n')[0];
-    const n=blank('napad',x.color);n.title=first.slice(0,40);n.points=q.t.trim()===n.title?[]:[{t:q.t.trim(),d:q.d}];n.text=joined(n.points);
-    D.items[id]=n;x.kids.push(id);x.points.splice(S.edit,1);S.edit=null;setPoints(x);render();toast('Z nápadu je větev')},
   back:()=>{S.menu=S.colors=S.remind=false;closePoint();back()},
   tab:b=>{S.tab=+b.dataset.i;render()},
   sort:()=>{S.sort^=1;render()},
