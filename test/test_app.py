@@ -51,7 +51,9 @@ with sync_playwright() as p:
     g.fill("#search", "kanóny"); assert g.locator(".card").count() == 0
     g.fill("#search", ""); g.click(".card"); assert g.locator("text=Odemknout").count() == 1
     g.click("[aria-label=Zpět]"); g.click("[data-a=menu]") if g.locator("[data-a=menu]").count() else None
-    g.click("text=Aktualizace"); assert "Co je nového" in g.inner_text("footer")
+    g.click("[data-a=info]"); assert "Co je nového" in g.inner_text("footer"); g.click("[data-a=info]")
+    assert g.locator(".updx").count() == 0; g.evaluate("napTag(999)"); g.screenshot(path="/tmp/upd.png")
+    g.click(".updx"); assert "verze 999" in g.inner_text("footer"); g.click("[data-a=close]"); assert "verze 999" not in g.inner_text("footer")
     # obrázek: vložit, přetáhnout, zvětšit, smazat
     import base64
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8IAgJ3ZB0lAAAAAElFTkSuQmCC")

@@ -58,7 +58,11 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .btn{border-radius:12px;border:2px solid #f5b942;color:#f5b942;font-weight:700;padding:0 14px}
 .add .btn{padding:0 4px;font-size:14px;white-space:nowrap}
 .btn.full{background:#f5b942;color:#151624}
-footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
+footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
+.sheet{background:#23253a;padding:12px 16px}
+.ver{display:flex;justify-content:center;align-items:center}.ver button{width:44px;height:40px;display:flex;align-items:center;justify-content:center;color:#a3a6c4}
+.ver button:first-of-type{margin-left:6px}.inf{width:22px;height:22px;border:1.5px solid;border-radius:50%;font:italic 700 13px/19px Georgia,serif;text-align:center}
+.updx{flex:none;align-self:center;width:22px;height:22px;min-height:0;border-radius:50%;background:#d9534f;color:#fff;font:700 16px/1 system-ui,sans-serif;padding:0}
 .pad{padding:12px 16px}
 .stack{display:flex;flex-direction:column;gap:8px}
 .lock{padding:48px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
@@ -70,6 +74,7 @@ footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["10","31. 12. 2026",["Aktualizace jsou nenápadné: dole ↻ a i, u názvu vykřičník jen když je nová verze."]],
 ["9","31. 12. 2026",["Do nápadů jde vložit obrázek: tlačítko vedle psaní.","Obrázek přetáhneš za ≡, smažeš ✕ a klepnutím zvětšíš."]],
 ["8","31. 12. 2026",["Píše se rovnou nahoře: klepni, napiš a potvrď Enterem.","Prázdný nápad se otevře rovnou s klávesnicí. Rozepsaný text se při odchodu neztratí."]],
 ["7","31. 12. 2026",["Propiska je stříbrná a při psaní má pod hrotem krátkou vlnku."]],
@@ -125,17 +130,12 @@ function cards(){
     return `<button class="card ${x.kind==='napad'?'folder':''}" style="color:${COL[x.color]}" data-a="open" data-id="${k}">${x.kind==='napad'?'<i></i>':''}<b>${esc(name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</button>`}).join('');
 }
 const addBar=()=>'<div class="add"><button class="btn full" data-a="new" data-k="napad">+ Nápad</button><button class="btn" data-a="new" data-k="poznamka">+ Poznámka</button><button class="btn" data-a="new" data-k="seznam">+ Seznam</button></div>';
+// jako v ostatních appkách: dole verze, ↻ a i; vykřičník u názvu jen když je nová verze
 function footer(){
-  const newer=S.latest>+VER;
   let h='<footer>';
-  if(S.upd){
-    h+='<div class="stack" style="padding:8px 0">';
-    h+='<div class="row" style="gap:8px"><button class="btn" data-a="export">Uložit zálohu</button><button class="btn" data-a="import">Obnovit ze zálohy</button></div>';
-    if(newer)h+=`<button class="btn full" data-a="update">Aktualizovat na verzi ${S.latest}</button>`;
-    else h+='<button class="btn" data-a="check">Zkontrolovat novou verzi</button>';
-    h+=`<div id="upd">${esc(S.msg)}</div><b>Co je nového</b>`+CHLOG.map(c=>`<div>Verze ${c[0]} (${c[1]}): ${c[2].map(esc).join(' ')}</div>`).join('')+'</div>';
-  }
-  return h+`<div class="row" style="justify-content:space-between"><span>Verze ${VER}${newer?' · je tu verze '+S.latest:''}</span><button class="am" data-a="upd" aria-expanded="${S.upd}">Aktualizace</button></div></footer>`;
+  if(S.upd==='new')h+=`<div class="stack sheet"><b>Je k dispozici verze ${S.latest}</b><button class="btn full" data-a="update">Aktualizovat</button><div id="upd" role="status">${esc(S.msg)}</div><button class="mu" data-a="close">Později</button></div>`;
+  else if(S.upd==='info')h+='<div class="stack sheet"><b>Co je nového</b>'+CHLOG.map(c=>`<div>Verze ${c[0]} (${c[1]}): ${c[2].map(esc).join(' ')}</div>`).join('')+'<div class="row" style="gap:8px"><button class="btn" data-a="export">Uložit zálohu</button><button class="btn" data-a="import">Obnovit ze zálohy</button></div></div>';
+  return h+`<div class="ver">Verze ${VER}<button data-a="check" aria-label="Zkontrolovat aktualizaci"><svg viewBox="0 0 100 100" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M78 42A29 29 0 0 0 26 33M24 18L25 35L41 32M22 58A29 29 0 0 0 74 67M76 82L75 65L59 68"/></svg></button><button data-a="info" aria-label="Co je nového" aria-expanded="${S.upd==='info'}"><span class="inf">i</span></button></div></footer>`;
 }
 function render(){
   const id=cur(),x=D.items[id];let h='';
@@ -144,7 +144,7 @@ function render(){
     h+=D.trash.length?D.trash.map(t=>`<div class="todo"><span class="t">${esc(D.items[t.id].title||'bez názvu')}</span><button class="am" data-a="restore" data-id="${t.id}">Obnovit</button><button style="color:#ff9d8c;margin-left:12px" data-a="kill" data-id="${t.id}">${S.confirm===t.id?'Opravdu?':'Smazat'}</button></div>`).join(''):'<div class="pad mu">Koš je prázdný.</div>';
     h+='</main>';
   }else if(id==='root'){
-    h=`<header><div class="row"><svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true" style="border-radius:9px;flex:none"><rect width="512" height="512" fill="#1c201d"/><g transform="rotate(12 256 256)" stroke="#e8e4d9" stroke-width="14" stroke-linejoin="round"><path d="M256 80C176 80 118 140 118 214c0 48 26 78 50 106 14 18 24 34 26 56h124c2-22 12-38 26-56 24-28 50-58 50-106 0-74-58-134-138-134z" fill="#f3eee6"/><path d="M194 376h124v34H194z" fill="#f5b942"/><path d="M214 414h84l-14 28h-56z" fill="#f3eee6"/><path d="M226 340l-8-90M286 340l8-90M218 250l38 26 38-26" fill="none" stroke="#8a877c" stroke-width="12"/></g></svg><h1 style="flex:1">Nápadář</h1><button class="mu" data-a="sort">${S.sort?'A–Z':'nejnovější'}</button><button class="mu" data-a="trash">Koš (${D.trash.length})</button></div>
+    h=`<header><div class="row"><svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true" style="border-radius:9px;flex:none"><rect width="512" height="512" fill="#1c201d"/><g transform="rotate(12 256 256)" stroke="#e8e4d9" stroke-width="14" stroke-linejoin="round"><path d="M256 80C176 80 118 140 118 214c0 48 26 78 50 106 14 18 24 34 26 56h124c2-22 12-38 26-56 24-28 50-58 50-106 0-74-58-134-138-134z" fill="#f3eee6"/><path d="M194 376h124v34H194z" fill="#f5b942"/><path d="M214 414h84l-14 28h-56z" fill="#f3eee6"/><path d="M226 340l-8-90M286 340l8-90M218 250l38 26 38-26" fill="none" stroke="#8a877c" stroke-width="12"/></g></svg><h1>Nápadář</h1>${S.latest>+VER?'<button class="updx" data-a="bang" aria-label="Je k dispozici nová verze">!</button>':''}<span style="flex:1"></span><button class="mu" data-a="sort">${S.sort?'A–Z':'nejnovější'}</button><button class="mu" data-a="trash">Koš (${D.trash.length})</button></div>
 <input id="search" aria-label="Hledat" placeholder="hledat ve všem…" value="${esc(S.q)}">
 <div class="tabs">${['Vše','Nápady','Poznámky','Seznamy'].map((l,i)=>`<button class="${S.tab===i?'on':''}" data-a="tab" data-i="${i}">${l}</button>`).join('')}</div></header>
 <main><div class="grid" id="grid">${cards()}</div></main>${addBar()}${footer()}`;
@@ -298,8 +298,10 @@ const A={
   tick:b=>{const t=D.items[cur()].todos[+b.dataset.i];t.d=!t.d;save();render()},
   untodo:b=>{D.items[cur()].todos.splice(+b.dataset.i,1);save();render()},
   addtodo:()=>addTodo(),
-  upd:()=>{S.upd=!S.upd;S.msg='';render()},
-  check:()=>{if(!N)return toast('Aktualizace fungují v telefonu.');S.msg='Zjišťuji…';S.asked=true;render();N.latest()},
+  info:()=>{S.upd=S.upd==='info'?false:'info';render()},
+  bang:()=>{S.upd='new';S.msg='';render()},
+  close:()=>{S.upd=false;render()},
+  check:()=>{if(!N)return toast('Aktualizace fungují v telefonu.');S.asked=true;toast('Zjišťuji…');N.latest()},
   update:()=>{S.msg='Stahuji novou verzi…';render();N.update(S.latest)},
   export:()=>{if(N)N.exportBackup();else toast('Záloha funguje v telefonu.')},
   import:()=>{if(N)N.importBackup();else toast('Záloha funguje v telefonu.')}
@@ -321,7 +323,7 @@ document.addEventListener('click',e=>{if(e.target.tagName==='MAIN'&&$('#next'))$
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&commit(cur()))render()});
 
 window.napBack=back;
-window.napTag=n=>{S.latest=n;if(S.asked){S.asked=false;S.msg=!n?'Nepodařilo se spojit s GitHubem.':n>+VER?'':'Máš nejnovější verzi.'}
+window.napTag=n=>{S.latest=+n;if(S.asked){S.asked=false;if(!n)toast('Nepodařilo se spojit s GitHubem.');else if(n>+VER){S.upd='new';S.msg='';$('#toast').style.display='none'}else toast('Máš nejnovější verzi.')}
   if(cur()==='root'&&!S.trash&&document.activeElement.id!=='search')render()};
 window.napUpd=t=>{S.msg=t;const e=$('#upd');if(e)e.textContent=t};
 // vložení obrázku: zmenšit, uložit a přidat nahoru
