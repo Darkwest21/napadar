@@ -44,9 +44,9 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .rows{position:relative}
 .grip{flex:none;align-self:stretch;width:40px;min-height:34px;display:flex;align-items:center;justify-content:center;color:#a3a6c4;font-size:20px;touch-action:none;user-select:none;cursor:grab}
 .pt.drag,.todo.drag{position:relative;z-index:2;background:#2d3050;border-radius:10px;box-shadow:0 6px 18px #0008}
-.composer{flex:none;display:flex;gap:8px;align-items:flex-end;padding:10px 16px;border-top:1px solid #383b5a}
-.composer textarea{flex:1;min-width:0;height:48px;max-height:140px;resize:none;padding:11px 14px;font-size:16px;line-height:1.4}
-.composer .btn{height:48px;width:56px;font-size:24px}
+.composer{flex:none;display:flex;gap:8px;align-items:flex-end;padding:8px 16px;border-bottom:1px solid #383b5a}
+.composer textarea{flex:1;min-width:0;height:44px;max-height:140px;resize:none;padding:10px 14px;font-size:16px;line-height:1.4}
+.composer .btn{height:44px;width:48px;padding:0;font-size:24px}
 .todo{display:flex;align-items:center;border-bottom:1px solid #383b5a;margin:0 16px}
 .todo .t{flex:1;display:flex;align-items:center;gap:12px;text-align:left;min-height:48px;overflow-wrap:anywhere}
 .box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid;text-align:center;line-height:18px;font-weight:700}
@@ -67,6 +67,7 @@ footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["8","31. 12. 2026",["Píše se rovnou nahoře: klepni, napiš a potvrď Enterem.","Prázdný nápad se otevře rovnou s klávesnicí. Rozepsaný text se při odchodu neztratí."]],
 ["7","31. 12. 2026",["Propiska je stříbrná a při psaní má pod hrotem krátkou vlnku."]],
 ["6","31. 12. 2026",["Nová propiska: lehce nakloněná, po stisku vyjede hrot."]],
 ["5","31. 12. 2026",["Na úvodu jen názvy, karty jsou menší.","Klepnutím na text ho škrtneš, upravit jde přes propisku vpravo (dalším stiskem potvrdíš).","≡ na přetahování je vlevo."]],
@@ -160,17 +161,16 @@ function render(){
       if(S.remind)h+='<div class="tools"><button data-a="rem" data-v="today">Dnes 18:00</button><button data-a="rem" data-v="tomorrow">Zítra 8:00</button><button data-a="rem" data-v="pick">Vybrat čas</button><button data-a="rem" data-v="off">Zrušit</button></div>';
       h+='</header><main>';
       if(x.kind==='napad'){
+        h+=`<div class="composer"><textarea id="next" rows="1" enterkeyhint="done" aria-label="Další nápad" placeholder="klepni a piš…">${esc(S.draft[id]||'')}</textarea><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
         if(x.kids.length)h+=`<div class="grid">${cards()}</div>`;
         h+='<div class="rows">'+x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}" data-i="${i}">${S.edit===null?GRIP:'<span class="grip" style="visibility:hidden">≡</span>'}`+
           (S.edit===i?`<textarea id="pedit" rows="1" aria-label="Upravit nápad">${esc(q.t)}</textarea>`:`<button class="body" aria-pressed="${q.d}" data-a="pdone" data-i="${i}">${esc(q.t)}</button>`)+
           `<button class="pen ${S.edit===i?'on':''}" aria-label="${S.edit===i?'Potvrdit úpravu':'Upravit'}" aria-pressed="${S.edit===i}" data-a="pen" data-i="${i}">${pen(S.edit===i)}</button></div>`).join('')+'</div>';
-        if(!x.points.length&&!x.kids.length)h+='<div class="pad mu">Napiš první nápad do políčka dole.</div>';
       }else if(x.kind==='seznam'){
         h+='<div class="rows">'+x.todos.map((t,i)=>`<div class="todo ${t.d?'done':''}" data-i="${i}">${GRIP}<button class="t" role="checkbox" aria-checked="${t.d}" data-a="tick" data-i="${i}"><span class="box" style="border-color:${c};${t.d?'background:'+c+';color:#151624':''}">${t.d?'✓':''}</span><span class="lbl">${esc(t.t)}</span></button><button aria-label="Smazat položku" class="mu" style="width:44px" data-a="untodo" data-i="${i}">✕</button></div>`).join('')+'</div>';
         h+='<div class="row pad"><input id="draft" aria-label="Nová položka" placeholder="nová položka" style="flex:1;min-width:0;height:44px;padding:0 12px"><button class="btn full" data-a="addtodo">Přidat</button></div>';
       }else h+=`<textarea id="text" aria-label="Text" placeholder="Piš sem…">${esc(x.text)}</textarea>`;
       h+='</main>';
-      if(x.kind==='napad')h+=`<div class="composer"><textarea id="next" aria-label="Další nápad" placeholder="napiš další nápad…">${esc(S.draft[id]||'')}</textarea><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
     }
   }
   const sc=$('main')?$('main').scrollTop:0, same=render.last===id+S.trash;
@@ -179,7 +179,7 @@ function render(){
   render.last=id+S.trash;
   document.querySelectorAll('#pedit,#next').forEach(grow);
 }
-function grow(e){e.style.height='auto';e.style.height=Math.max(e.id==='next'?48:30,e.scrollHeight+2)+'px'}
+function grow(e){e.style.height='auto';e.style.height=Math.max(e.id==='next'?44:30,e.scrollHeight+2)+'px'}
 // konec úprav bodu; prázdný bod se zahodí
 function closePoint(){const x=D.items[cur()];if(S.edit!==null&&x&&x.points&&x.points[S.edit]&&!x.points[S.edit].t.trim()){x.points.splice(S.edit,1);setPoints(x)}S.edit=null;S.confirm=''}
 // propiska: vypnutá má tlačítko vysunuté, zapnutá ho má zamáčknuté a venku hrot
@@ -215,7 +215,12 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if
     if(key==='points')setPoints(x);else save();
     const at=[...box.children].indexOf(row);render();const now=document.querySelector('.rows').children[at];slide(now,dy);buzz(12)};
   document.addEventListener('pointermove',move);['pointerup','pointercancel','lostpointercapture'].forEach(t=>document.addEventListener(t,end))});
+// nový nápad jde nahoru, hned pod řádek na psaní
+function commit(id){const x=D.items[id],t=(S.draft[id]||'').trim();delete S.draft[id];if(!t||!x||!x.points)return false;x.points.unshift({t,d:false});setPoints(x);return true}
+// prázdná položka se otevře rovnou s klávesnicí
+function ready(){const x=D.items[cur()];if(x.lock&&!S.open[cur()])return;const e=x.kind==='napad'?(x.points.length||x.kids.length?null:$('#next')):x.kind==='poznamka'&&!x.text?$('#text'):null;if(e)e.focus()}
 function create(kind,text){
+  commit(cur());
   const parent=D.items[cur()].kind==='napad'&&!S.trash?cur():'root';
   const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   D.items[id]=blank(kind,kind==='napad'?0:kind==='seznam'?4:1);
@@ -227,12 +232,12 @@ function create(kind,text){
 }
 // prázdná nová položka se při odchodu zahodí
 function tidy(id){const x=D.items[id];if(id==='root'||!x||x.title||x.text||x.todos.length||x.kids.length||x.remind||x.lock)return;const p=parentOf(id);if(!p)return;D.items[p].kids=D.items[p].kids.filter(k=>k!==id);delete D.items[id];save()}
-function go(id){const p=pathTo(id);if(!p)return;Object.assign(S,{stack:p,q:'',colors:false,remind:false,menu:false,edit:null,trash:false,open:{}});render()}
+function go(id){const p=pathTo(id);if(!p)return;commit(cur());Object.assign(S,{stack:p,q:'',colors:false,remind:false,menu:false,edit:null,trash:false,open:{}});render();ready()}
 function back(){
   if(S.colors||S.remind||S.menu){S.colors=S.remind=S.menu=false}
   else if(S.edit!==null){closePoint()}
   else if(S.trash){S.trash=false}
-  else if(S.stack.length>1){tidy(S.stack.pop());S.open={}}
+  else if(S.stack.length>1){commit(cur());tidy(S.stack.pop());S.open={}}
   else if(S.upd){S.upd=false}
   else if(S.q||S.tab){S.q='';S.tab=0}
   else return false;
@@ -246,7 +251,7 @@ const A={
   open:b=>go(b.dataset.id),
   new:b=>create(b.dataset.k),
   menu:()=>{S.menu=!S.menu;S.colors=S.remind=false;render()},
-  padd:()=>{const id=cur(),x=D.items[id],t=(S.draft[id]||'').trim();if(!t)return;closePoint();x.points.push({t,d:false});delete S.draft[id];setPoints(x);render();$('main').scrollTop=$('main').scrollHeight;$('#next').focus()},
+  padd:()=>{const id=cur();closePoint();if(!commit(id))return $('#next').focus();render();$('main').scrollTop=0;$('#next').focus()},
   pen:b=>{const x=D.items[cur()],i=+b.dataset.i,q=x.points[i],same=S.edit===i,was=S.edit!==null&&!x.points[S.edit].t.trim();closePoint();
     if(same){if(was)toast('Prázdný nápad smazán');return render()}
     S.edit=x.points.indexOf(q);S.menu=false;render();const e=$('#pedit');e.focus();e.setSelectionRange(e.value.length,e.value.length)},
@@ -295,7 +300,15 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='next'){S.draft[cur()]=t.value;grow(t);return}
   if(t.id==='pedit'){const x=D.items[cur()];x.points[S.edit].t=t.value;setPoints(x);grow(t);return}
   if(t.id==='title'||t.id==='text'){const x=D.items[cur()];x[t.id]=t.value;x.at=Date.now();save()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='draft')addTodo()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;
+  if(id==='draft')addTodo();
+  else if(id==='title'){e.preventDefault();const n=$('#next')||$('#text');if(n)n.focus()}
+  else if(id==='next'&&!e.shiftKey){e.preventDefault();A.padd()}});
+// některé klávesnice v telefonu neposílají klávesu Enter, jen nový řádek
+document.addEventListener('beforeinput',e=>{if(e.target.id==='next'&&e.inputType==='insertLineBreak'){e.preventDefault();A.padd()}});
+// klepnutí do prázdného místa = psát
+document.addEventListener('click',e=>{if(e.target.tagName==='MAIN'&&$('#next'))$('#next').focus()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&commit(cur()))render()});
 
 window.napBack=back;
 window.napTag=n=>{S.latest=n;if(S.asked){S.asked=false;S.msg=!n?'Nepodařilo se spojit s GitHubem.':n>+VER?'':'Máš nejnovější verzi.'}

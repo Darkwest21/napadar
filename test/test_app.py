@@ -18,7 +18,14 @@ with sync_playwright() as p:
     g.reload(); g.click(".card")
     body = lambda: g.locator(".pt .body").all_inner_texts()
     assert len(body()) == 3 and "čtverečkovém" in body()[0] and "<b>" in body()[1], body()
-    g.fill("#next", "easter egg"); g.click("[data-a=padd]"); assert body()[-1] == "easter egg"
+    g.fill("#next", "easter egg"); g.press("#next", "Enter"); assert body()[0] == "easter egg" and g.input_value("#next") == ""
+    assert g.evaluate("document.activeElement.id") == "next"
+    assert g.locator("#next").bounding_box()["y"] < g.locator(".pt").first.bounding_box()["y"]
+    g.fill("#next", "rozepsané"); g.click("[aria-label=Zpět]"); g.click(".card"); assert body()[0] == "rozepsané", body()
+    g.click(".pen >> nth=0"); g.fill("#pedit", ""); g.click(".pen >> nth=0")
+    a, z = g.locator(".grip").nth(0).bounding_box(), g.locator(".rows > *").nth(3).bounding_box()
+    g.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2); g.mouse.down(); g.mouse.move(a["x"] + 20, z["y"] + z["height"] - 2, steps=12); g.mouse.up()
+    assert body()[-1] == "easter egg", body()
     g.screenshot(path="/tmp/napadar.png")
     def drag(i, j):
         a, z = g.locator(".grip").nth(i).bounding_box(), g.locator(".rows > *").nth(j).bounding_box()
