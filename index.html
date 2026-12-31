@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Nápadář</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#151624;color:#eeeefa;font-family:system-ui,Roboto,sans-serif}
+#app{height:100%;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
+input,textarea{font:inherit;color:inherit;background:#23253a;border:1px solid #383b5a;border-radius:12px;outline-color:#f5b942}
+input::placeholder,textarea::placeholder{color:#a3a6c4}
+h1{margin:0;font-size:26px}
+header{flex:none;padding:14px 16px 8px;border-bottom:1px solid #383b5a;display:flex;flex-direction:column;gap:8px}
+header.item{border-bottom-width:3px}
+.row{display:flex;align-items:center;gap:10px}
+.mu{color:#a3a6c4;font-size:14px}
+.am{color:#f5b942;font-weight:700}
+main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+#search{height:44px;padding:0 14px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tabs button{border-radius:12px;font-size:14px;font-weight:700;color:#a3a6c4}
+.tabs button.on,.tools button.on{background:#383b5a;color:#eeeefa}
+.grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:8px 16px 14px}
+.card{position:relative;margin-top:12px;min-height:108px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:left;border:2px solid;border-radius:14px;background:#23253a;overflow-wrap:anywhere}
+.card.folder{border-top-left-radius:0}
+.card.folder i{position:absolute;left:-2px;top:-14px;width:62px;height:14px;border-radius:9px 9px 0 0;background:currentColor}
+.card b{color:#eeeefa;font-size:17px}
+.card span{color:#c6c8e0;font-size:13px;white-space:pre-line}
+.card small{font-size:12px}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.tools button{border-radius:10px;font-size:13px;background:#23253a}
+.sw{display:flex;justify-content:space-between}
+.sw button{width:44px;height:44px;border-radius:22px}
+#title{width:100%;height:46px;border:0;background:transparent;font-size:24px;font-weight:700}
+#text{flex:1 0 260px;margin:8px 16px;resize:none;padding:0 12px;font-size:17px;line-height:32px;border:2px solid #6a6e9c;border-radius:14px;background:repeating-linear-gradient(#23253a 0 31px,#383b5a 31px 32px);background-attachment:local}
+.todo{display:flex;align-items:center;border-bottom:1px solid #383b5a;margin:0 16px}
+.todo .t{flex:1;display:flex;align-items:center;gap:12px;text-align:left;min-height:48px;overflow-wrap:anywhere}
+.box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid;text-align:center;line-height:18px;font-weight:700}
+.done .lbl{text-decoration:line-through;color:#a3a6c4}
+.add{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 16px;border-top:1px solid #383b5a}
+.btn{border-radius:12px;border:2px solid #f5b942;color:#f5b942;font-weight:700;padding:0 14px}
+.btn.full{background:#f5b942;color:#151624}
+footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
+.pad{padding:12px 16px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.lock{padding:48px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+#toast{position:fixed;left:16px;right:16px;bottom:120px;padding:12px 16px;border-radius:12px;background:#383b5a;display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+const CHLOG=[
+["1","31. 12. 2026",["První verze: nápady s větvemi, poznámky a seznamy.","Barvy, připnutí, připomenutí, zámek, koš, hledání.","Widgety: rychlý zápis, poznámka nebo složka, seznam."]]
+];
+const VER=CHLOG[0][0];
+const COL=['#f5b942','#5fd0c5','#ff8f7a','#b7a2ff','#8fd16a','#7fb4ff'];
+const CNAME=['jantarová','tyrkysová','korálová','fialová','zelená','modrá'];
+const N=window.NapApp||null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const blank=(kind,color)=>({kind,title:'',text:'',color,kids:[],todos:[],pin:false,lock:false,remind:0,at:Date.now()});
+let D, S={stack:['root'],q:'',tab:0,sort:0,trash:false,colors:false,remind:false,open:{},confirm:'',upd:false,msg:'',latest:0};
+function load(){
+  let d=null;
+  try{d=JSON.parse(N?N.load():localStorage.getItem('napadar'))}catch(e){}
+  D=d&&d.items&&d.items.root?d:{items:{root:blank('napad',0)},trash:[]};
+}
+function save(){const s=JSON.stringify(D);if(N)N.save(s);else localStorage.setItem('napadar',s)}
+const cur=()=>S.stack[S.stack.length-1];
+function parentOf(id){return Object.keys(D.items).find(k=>D.items[k].kids.includes(id))}
+function pathTo(id){const p=[id];while(p[0]!=='root'){const x=parentOf(p[0]);if(!x)return null;p.unshift(x)}return p}
+function alive(){const out=[];(function walk(id,locked){D.items[id].kids.forEach(k=>{out.push([k,locked]);walk(k,locked||D.items[k].lock)})})('root',false);return out}
+function when(ms){if(!ms)return '';const d=new Date(ms);return d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+
+function cards(){
+  const q=S.q.trim().toLowerCase(), home=cur()==='root';
+  let ids=D.items[cur()].kids.slice();
+  // obsah zamčených složek se v hledání a filtrech neukazuje
+  if(home&&(q||S.tab))ids=alive().filter(x=>!x[1]).map(x=>x[0]);
+  ids=ids.filter(k=>{const x=D.items[k];
+    if(home&&S.tab&&x.kind!==[0,'napad','poznamka','seznam'][S.tab])return false;
+    if(home&&q)return (x.title+(x.lock?'':' '+x.text+' '+x.todos.map(t=>t.t).join(' '))).toLowerCase().includes(q);
+    return true});
+  ids.sort((a,b)=>{const x=D.items[a],y=D.items[b];if(x.pin!==y.pin)return x.pin?-1:1;return S.sort?x.title.localeCompare(y.title,'cs'):y.at-x.at});
+  if(!ids.length)return home?'<div class="pad mu" style="grid-column:1/-1">'+(q||S.tab?'Nic nenalezeno.':'Zatím tu nic není. Dole přidej první nápad, poznámku nebo seznam.')+'</div>':'';
+  return ids.map(k=>{const x=D.items[k];
+    const prev=x.lock?'zamčeno':x.kind==='seznam'?x.todos.slice(0,3).map(t=>(t.d?'☑ ':'☐ ')+t.t).join('\n'):x.text.slice(0,60);
+    const meta=[x.pin?'připnuto':'',when(x.remind),x.kind==='napad'&&x.kids.length?'větve: '+x.kids.length:''].filter(Boolean).join(' · ');
+    return `<button class="card ${x.kind==='napad'?'folder':''}" style="color:${COL[x.color]}" data-a="open" data-id="${k}">${x.kind==='napad'?'<i></i>':''}<b>${esc(x.title||'bez názvu')}</b><span>${esc(prev)}</span><small>${esc(meta)}</small></button>`}).join('');
+}
+const addBar=()=>'<div class="add"><button class="btn full" data-a="new" data-k="napad">+ Nápad</button><button class="btn" data-a="new" data-k="poznamka">+ Poznámka</button><button class="btn" data-a="new" data-k="seznam">+ Seznam</button></div>';
+function footer(){
+  const newer=S.latest>+VER;
+  let h='<footer>';
+  if(S.upd){
+    h+='<div class="stack" style="padding:8px 0">';
+    h+='<div class="row" style="gap:8px"><button class="btn" data-a="export">Uložit zálohu</button><button class="btn" data-a="import">Obnovit ze zálohy</button></div>';
+    if(newer)h+=`<button class="btn full" data-a="update">Aktualizovat na verzi ${S.latest}</button>`;
+    else h+='<button class="btn" data-a="check">Zkontrolovat novou verzi</button>';
+    h+=`<div id="upd">${esc(S.msg)}</div><b>Co je nového</b>`+CHLOG.map(c=>`<div>Verze ${c[0]} (${c[1]}): ${c[2].map(esc).join(' ')}</div>`).join('')+'</div>';
+  }
+  return h+`<div class="row" style="justify-content:space-between"><span>Verze ${VER}${newer?' · je tu verze '+S.latest:''}</span><button class="am" data-a="upd" aria-expanded="${S.upd}">Aktualizace</button></div></footer>`;
+}
+function render(){
+  const id=cur(),x=D.items[id];let h='';
+  if(S.trash){
+    h='<header><button class="am" style="align-self:flex-start" data-a="back">← zpět</button><h1>Koš</h1></header><main>';
+    h+=D.trash.length?D.trash.map(t=>`<div class="todo"><span class="t">${esc(D.items[t.id].title||'bez názvu')}</span><button class="am" data-a="restore" data-id="${t.id}">Obnovit</button><button style="color:#ff9d8c;margin-left:12px" data-a="kill" data-id="${t.id}">${S.confirm===t.id?'Opravdu?':'Smazat'}</button></div>`).join(''):'<div class="pad mu">Koš je prázdný.</div>';
+    h+='</main>';
+  }else if(id==='root'){
+    h=`<header><div class="row"><h1 style="flex:1">Nápadář</h1><button class="mu" data-a="sort">${S.sort?'A–Z':'nejnovější'}</button><button class="mu" data-a="trash">Koš (${D.trash.length})</button></div>
+<input id="search" aria-label="Hledat" placeholder="hledat ve všem…" value="${esc(S.q)}">
+<div class="tabs">${['Vše','Nápady','Poznámky','Seznamy'].map((l,i)=>`<button class="${S.tab===i?'on':''}" data-a="tab" data-i="${i}">${l}</button>`).join('')}</div></header>
+<main><div class="grid" id="grid">${cards()}</div></main>${addBar()}${footer()}`;
+  }else{
+    const locked=x.lock&&!S.open[id],c=COL[x.color];
+    h=`<header class="item" style="border-color:${c}"><button class="am" style="align-self:flex-start" data-a="back">← ${esc(S.stack.slice(0,-1).map(k=>k==='root'?'Domů':D.items[k].title||'bez názvu').join(' / '))}</button>`;
+    if(locked){
+      h+='</header><main><div class="lock"><h1>Zamčeno</h1><button class="btn full" data-a="unlock">Odemknout</button></div></main>';
+    }else{
+      h+=`<input id="title" aria-label="Název" placeholder="název" value="${esc(x.title)}">
+<div class="tools"><button data-a="colors" class="${S.colors?'on':''}">Barva</button><button data-a="pin" class="${x.pin?'on':''}">Připnout</button><button data-a="remind" class="${x.remind?'on':''}">${x.remind?when(x.remind):'Připomenout'}</button><button data-a="lock" class="${x.lock?'on':''}">${x.lock?'Zamčeno':'Zámek'}</button><button data-a="widget">Na plochu</button><button data-a="del">Do koše</button></div>`;
+      if(S.colors)h+='<div class="sw">'+COL.map((v,i)=>`<button aria-label="${CNAME[i]}" data-a="color" data-i="${i}" style="background:${v}"></button>`).join('')+'</div>';
+      if(S.remind)h+='<div class="tools"><button data-a="rem" data-v="today">Dnes 18:00</button><button data-a="rem" data-v="tomorrow">Zítra 8:00</button><button data-a="rem" data-v="pick">Vybrat čas</button><button data-a="rem" data-v="off">Zrušit</button></div>';
+      h+='</header><main>';
+      if(x.kind==='napad'&&x.kids.length)h+=`<div class="grid">${cards()}</div>`;
+      if(x.kind==='seznam'){
+        h+=x.todos.map((t,i)=>`<div class="todo ${t.d?'done':''}"><button class="t" role="checkbox" aria-checked="${t.d}" data-a="tick" data-i="${i}"><span class="box" style="border-color:${c};${t.d?'background:'+c+';color:#151624':''}">${t.d?'✓':''}</span><span class="lbl">${esc(t.t)}</span></button><button aria-label="Smazat položku" class="mu" style="width:44px" data-a="untodo" data-i="${i}">✕</button></div>`).join('');
+        h+='<div class="row pad"><input id="draft" aria-label="Nová položka" placeholder="nová položka" style="flex:1;min-width:0;height:44px;padding:0 12px"><button class="btn full" data-a="addtodo">Přidat</button></div>';
+      }else h+=`<textarea id="text" aria-label="Text" placeholder="Piš sem…">${esc(x.text)}</textarea>`;
+      h+='</main>'+(x.kind==='napad'?addBar():'');
+    }
+  }
+  const sc=$('main')?$('main').scrollTop:0, same=render.last===id+S.trash;
+  $('#app').innerHTML=h;
+  if(same&&$('main'))$('main').scrollTop=sc;
+  render.last=id+S.trash;
+}
+function create(kind,text){
+  const parent=D.items[cur()].kind==='napad'&&!S.trash?cur():'root';
+  const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  D.items[id]=blank(kind,kind==='napad'?0:kind==='seznam'?4:1);
+  if(text){D.items[id].text=text;D.items[id].title=text.slice(0,30)}
+  D.items[parent].kids.push(id);save();
+  Object.assign(S,{stack:pathTo(id),q:'',tab:0,trash:false,colors:false,remind:false});render();
+  if(!text&&$('#title'))$('#title').focus();
+}
+// prázdná nová položka se při odchodu zahodí
+function tidy(id){const x=D.items[id];if(id==='root'||!x||x.title||x.text||x.todos.length||x.kids.length||x.remind||x.lock)return;const p=parentOf(id);if(!p)return;D.items[p].kids=D.items[p].kids.filter(k=>k!==id);delete D.items[id];save()}
+function go(id){const p=pathTo(id);if(!p)return;Object.assign(S,{stack:p,q:'',colors:false,remind:false,trash:false,open:{}});render()}
+function back(){
+  if(S.colors||S.remind){S.colors=S.remind=false}
+  else if(S.trash){S.trash=false}
+  else if(S.stack.length>1){tidy(S.stack.pop());S.open={}}
+  else if(S.upd){S.upd=false}
+  else if(S.q||S.tab){S.q='';S.tab=0}
+  else return false;
+  render();return true;
+}
+function addTodo(){const e=$('#draft'),t=e.value.trim();if(!t)return;D.items[cur()].todos.push({t,d:false});save();render();$('#draft').focus()}
+function setRemind(ms){const x=D.items[cur()];x.remind=ms;save();S.remind=false;render();if(ms){if(N)N.askNotif();toast('Připomenu '+when(ms))}}
+function auth(id,then){if(!N){then();return}window.napAuthDone=ok=>{if(ok)then()};N.auth()}
+function wipe(id){D.items[id].kids.forEach(wipe);delete D.items[id]}
+const A={
+  open:b=>go(b.dataset.id),
+  new:b=>create(b.dataset.k),
+  back:()=>back(),
+  tab:b=>{S.tab=+b.dataset.i;render()},
+  sort:()=>{S.sort^=1;render()},
+  trash:()=>{S.trash=true;S.confirm='';render()},
+  colors:()=>{S.colors=!S.colors;S.remind=false;render()},
+  color:b=>{D.items[cur()].color=+b.dataset.i;save();S.colors=false;render()},
+  pin:()=>{const x=D.items[cur()];x.pin=!x.pin;save();render()},
+  remind:()=>{S.remind=!S.remind;S.colors=false;render()},
+  rem:b=>{const v=b.dataset.v,d=new Date();
+    if(v==='off')return setRemind(0);
+    if(v==='pick'){if(N){window.napPicked=ms=>setRemind(ms);N.pickTime()}else toast('Výběr času funguje v telefonu.');return}
+    d.setHours(v==='today'?18:8,0,0,0);if(v==='tomorrow')d.setDate(d.getDate()+1);
+    if(d.getTime()<=Date.now())return toast('Ten čas už dnes byl.');
+    setRemind(d.getTime())},
+  lock:()=>{const id=cur(),x=D.items[id];
+    if(!x.lock&&N&&!N.canLock())return toast('Nejdřív si v telefonu nastav zámek obrazovky.');
+    auth(id,()=>{x.lock=!x.lock;S.open[id]=true;save();render()})},
+  unlock:()=>{const id=cur();auth(id,()=>{S.open[id]=true;render()})},
+  widget:()=>{if(N)N.pinWidget(cur());else toast('Widgety fungují v telefonu.')},
+  del:()=>{const id=cur(),p=parentOf(id);D.items[p].kids=D.items[p].kids.filter(k=>k!==id);D.items[id].remind=0;D.trash.push({id,parent:p});S.stack.pop();S.colors=S.remind=false;save();render();toast('Přesunuto do koše')},
+  restore:b=>{const t=D.trash.find(t=>t.id===b.dataset.id);D.trash=D.trash.filter(y=>y!==t);const p=D.items[t.parent]&&pathTo(t.parent)?t.parent:'root';D.items[p].kids.push(t.id);save();render()},
+  kill:b=>{const id=b.dataset.id;if(S.confirm!==id){S.confirm=id;return render()}
+    D.trash=D.trash.filter(t=>t.id!==id);wipe(id);
+    D.trash=D.trash.filter(t=>D.items[t.id]);S.confirm='';save();render()},
+  tick:b=>{const t=D.items[cur()].todos[+b.dataset.i];t.d=!t.d;save();render()},
+  untodo:b=>{D.items[cur()].todos.splice(+b.dataset.i,1);save();render()},
+  addtodo:()=>addTodo(),
+  upd:()=>{S.upd=!S.upd;S.msg='';render()},
+  check:()=>{if(!N)return toast('Aktualizace fungují v telefonu.');S.msg='Zjišťuji…';S.asked=true;render();N.latest()},
+  update:()=>{S.msg='Stahuji novou verzi…';render();N.update(S.latest)},
+  export:()=>{if(N)N.exportBackup();else toast('Záloha funguje v telefonu.')},
+  import:()=>{if(N)N.importBackup();else toast('Záloha funguje v telefonu.')}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='search'){S.q=t.value;$('#grid').innerHTML=cards();return}
+  if(t.id==='title'||t.id==='text'){const x=D.items[cur()];x[t.id]=t.value;x.at=Date.now();save()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='draft')addTodo()});
+
+window.napBack=back;
+window.napTag=n=>{S.latest=n;if(S.asked){S.asked=false;S.msg=!n?'Nepodařilo se spojit s GitHubem.':n>+VER?'':'Máš nejnovější verzi.'}
+  if(cur()==='root'&&!S.trash&&document.activeElement.id!=='search')render()};
+window.napUpd=t=>{S.msg=t;const e=$('#upd');if(e)e.textContent=t};
+window.napImported=s=>{try{const d=JSON.parse(s);if(!d.items||!d.items.root||!Array.isArray(d.trash))throw 0;D=d;save();S.stack=['root'];render();toast('Záloha obnovena')}catch(e){toast('Tohle není záloha Nápadáře.')}};
+// akce z widgetu nebo oznámení
+function pending(){if(!N)return;const a=N.pending();if(!a)return;const [k,v]=[a.slice(0,a.indexOf(':')),a.slice(a.indexOf(':')+1)];
+  S.stack=['root'];S.trash=false;S.open={};
+  if(k==='new')create(v);else if(k==='text')create('poznamka',v);else if(k==='item'){if(pathTo(v))go(v)}}
+window.napResume=()=>{load();while(S.stack.length>1&&!D.items[cur()])S.stack.pop();render();pending()};
+window.napHide=()=>{S.open={};render()};
+load();render();pending();
+if(N){N.webOk();N.latest()}
+</script>
+</body>
+</html>

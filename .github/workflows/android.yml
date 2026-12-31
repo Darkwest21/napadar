@@ -1,0 +1,69 @@
+name: Nápadář APK
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml', 'index.html']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KLIC: ${{ secrets.KLIC }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testy appky
+        run: |
+          python3 -m pip install --break-system-packages -q playwright
+          python3 -m playwright install --with-deps chromium
+          python3 test/test_app.py
+      - name: Číslo verze (jedno všude, u vydání vyšší než poslední)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/verze.py ${KLIC:+--vydat} && echo "VERZE=$(python3 tools/verze.py)" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Web do APK
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp index.html android/app/src/main/assets/www/
+      - name: Zkouška sestavení (dokud chybí podpisový klíč)
+        if: env.KLIC == ''
+        run: |
+          gradle -p android assembleDebug --stacktrace -I "$GITHUB_WORKSPACE/tools/verze.init.gradle"
+          echo "::warning::Appka se sestavila, ale nevydala: chybí secret KLIC."
+      - name: Podpisový klíč ze secrets
+        if: env.KLIC != ''
+        run: |
+          K=$(printf '%s' "$KLIC" | tr -d '[:space:]')
+          PASS="${K%%:*}"
+          echo "::add-mask::$PASS"
+          printf '%s' "${K#*:}" | base64 -d > $RUNNER_TEMP/release.keystore
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> $GITHUB_ENV
+          echo "KEYSTORE_PASS=$PASS" >> $GITHUB_ENV
+      - name: Sestavit a zkontrolovat APK
+        if: env.KLIC != ''
+        run: |
+          gradle -p android assembleRelease --stacktrace -I "$GITHUB_WORKSPACE/tools/verze.init.gradle"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          "$BT"/aapt dump badging $APK > badging.txt
+          grep -q "versionCode='$VERZE' versionName='$VERZE'" badging.txt || { echo "::error::Verze v APK nesedí"; exit 1; }
+          if grep -E "QUERY_ALL_PACKAGES|_SMS|BIND_ACCESSIBILITY|NOTIFICATION_LISTENER|SYSTEM_ALERT_WINDOW|READ_CONTACTS|READ_CALL_LOG|application-debuggable" badging.txt; then echo "::error::Rizikové oprávnění nebo debug APK"; exit 1; fi
+          cp $APK napadar.apk
+          (cd android/app/src/main/assets/www && zip -qr -X "$GITHUB_WORKSPACE/web.zip" .)
+          printf '{"n":%s,"nat":"%s","sha256":"%s","size":%s}\n' "$VERZE" "$(cat android/app/build/native.txt)" "$(sha256sum web.zip | cut -d' ' -f1)" "$(stat -c%s web.zip)" > web.json
+      - name: Zveřejnit verzi
+        if: env.KLIC != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "apk-$VERZE" napadar.apk web.zip web.json --latest --title "Nápadář $VERZE" --notes "Nápadář verze $VERZE"

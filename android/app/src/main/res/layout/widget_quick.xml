@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:padding="6dp" android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/q_idea" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:textSize="13sp" android:textStyle="bold" android:textColor="#f5b942" android:text="+ Nápad" />
+    <TextView android:id="@+id/q_note" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:textSize="13sp" android:textStyle="bold" android:textColor="#5fd0c5" android:text="Poznámka" />
+    <TextView android:id="@+id/q_list" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:textSize="13sp" android:textStyle="bold" android:textColor="#8fd16a" android:text="Seznam" />
+    <TextView android:id="@+id/q_voice" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:textSize="13sp" android:textStyle="bold" android:textColor="#b7a2ff" android:text="Hlasem" />
+</LinearLayout>
