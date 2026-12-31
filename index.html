@@ -33,8 +33,19 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .tools button{border-radius:10px;font-size:13px;background:#23253a}
 .sw{display:flex;justify-content:space-between}
 .sw button{width:44px;height:44px;border-radius:22px}
-#title{width:100%;height:46px;border:0;background:transparent;font-size:24px;font-weight:700}
-#text{flex:1 0 260px;margin:8px 16px;resize:none;padding:0 12px;font-size:17px;line-height:32px;border:2px solid #6a6e9c;border-radius:14px;background:repeating-linear-gradient(#23253a 0 31px,#383b5a 31px 32px);background-attachment:local}
+#title{flex:1;min-width:0;height:46px;border:0;background:transparent;font-size:22px;font-weight:700}
+#text{flex:1 0 260px;margin:0;resize:none;padding:14px 18px;font-size:17px;line-height:1.6;border:0;border-radius:0;background:transparent;outline:none}
+.ico{width:44px;flex:none;font-size:24px;color:#f5b942}
+.pt{display:flex;align-items:flex-start;margin:0 8px;border-bottom:1px solid #2a2d45}
+.pt .dot{width:44px;height:50px;flex:none;font-size:20px}
+.pt .body{flex:1;text-align:left;padding:13px 8px 13px 0;font-size:17px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.pt.done .body{text-decoration:line-through;color:#a3a6c4}
+.pt textarea{flex:1;min-width:0;margin:6px 8px 6px 0;padding:6px 10px;font-size:17px;line-height:1.45;resize:none}
+.ptools{display:flex;justify-content:flex-end;gap:6px;margin:6px 16px 4px}
+.ptools button{border-radius:10px;background:#23253a;font-size:13px;padding:0 12px}
+.composer{flex:none;display:flex;gap:8px;align-items:flex-end;padding:10px 16px;border-top:1px solid #383b5a}
+.composer textarea{flex:1;min-width:0;height:48px;max-height:140px;resize:none;padding:11px 14px;font-size:16px;line-height:1.4}
+.composer .btn{height:48px;width:56px;font-size:24px}
 .todo{display:flex;align-items:center;border-bottom:1px solid #383b5a;margin:0 16px}
 .todo .t{flex:1;display:flex;align-items:center;gap:12px;text-align:left;min-height:48px;overflow-wrap:anywhere}
 .box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid;text-align:center;line-height:18px;font-weight:700}
@@ -55,6 +66,7 @@ footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["2","31. 12. 2026",["Přehlednější nápady: každý nápad je samostatný řádek, jde upravit, odškrtnout, přesunout nebo z něj udělat větev.","Tlačítka jsou schovaná pod ⋮, psaní bez linek a rámečku."]],
 ["1","31. 12. 2026",["První verze: nápady s větvemi, poznámky a seznamy.","Barvy, připnutí, připomenutí, zámek, koš, hledání.","Widgety: rychlý zápis, poznámka nebo složka, seznam."]]
 ];
 const VER=CHLOG[0][0];
@@ -64,12 +76,17 @@ const N=window.NapApp||null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const blank=(kind,color)=>({kind,title:'',text:'',color,kids:[],todos:[],pin:false,lock:false,remind:0,at:Date.now()});
-let D, S={stack:['root'],q:'',tab:0,sort:0,trash:false,colors:false,remind:false,open:{},confirm:'',upd:false,msg:'',latest:0};
+let D, S={menu:false,edit:null,draft:{},stack:['root'],q:'',tab:0,sort:0,trash:false,colors:false,remind:false,open:{},confirm:'',upd:false,msg:'',latest:0};
 function load(){
   let d=null;
   try{d=JSON.parse(N?N.load():localStorage.getItem('napadar'))}catch(e){}
   D=d&&d.items&&d.items.root?d:{items:{root:blank('napad',0)},trash:[]};
+  migrate();
 }
+const joined=a=>a.map(q=>(q.d?'✓ ':'• ')+q.t).join('\n');
+function migrate(){Object.values(D.items).forEach(x=>{if(x.kind!=='napad'||x.points)return;
+  x.points=(x.text||'').split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean).map(t=>({t,d:false}));x.text=joined(x.points)})}
+function setPoints(x){x.text=joined(x.points);x.at=Date.now();save()}
 function save(){const s=JSON.stringify(D);if(N)N.save(s);else localStorage.setItem('napadar',s)}
 const cur=()=>S.stack[S.stack.length-1];
 function parentOf(id){return Object.keys(D.items).find(k=>D.items[k].kids.includes(id))}
@@ -120,42 +137,61 @@ function render(){
 <main><div class="grid" id="grid">${cards()}</div></main>${addBar()}${footer()}`;
   }else{
     const locked=x.lock&&!S.open[id],c=COL[x.color];
-    h=`<header class="item" style="border-color:${c}"><button class="am" style="align-self:flex-start" data-a="back">← ${esc(S.stack.slice(0,-1).map(k=>k==='root'?'Domů':D.items[k].title||'bez názvu').join(' / '))}</button>`;
+    h=`<header class="item" style="border-color:${c}">`;
+    if(S.stack.length>2)h+=`<span class="mu">${esc(S.stack.slice(1,-1).map(k=>D.items[k].title||'bez názvu').join(' / '))}</span>`;
+    h+='<div class="row" style="gap:4px"><button class="ico" aria-label="Zpět" data-a="back">←</button>';
     if(locked){
-      h+='</header><main><div class="lock"><h1>Zamčeno</h1><button class="btn full" data-a="unlock">Odemknout</button></div></main>';
+      h+='<span style="flex:1"></span></div></header><main><div class="lock"><h1>Zamčeno</h1><button class="btn full" data-a="unlock">Odemknout</button></div></main>';
     }else{
-      h+=`<input id="title" aria-label="Název" placeholder="název" value="${esc(x.title)}">
-<div class="tools"><button data-a="colors" class="${S.colors?'on':''}">Barva</button><button data-a="pin" class="${x.pin?'on':''}">Připnout</button><button data-a="remind" class="${x.remind?'on':''}">${x.remind?when(x.remind):'Připomenout'}</button><button data-a="lock" class="${x.lock?'on':''}">${x.lock?'Zamčeno':'Zámek'}</button><button data-a="widget">Na plochu</button><button data-a="del">Do koše</button></div>`;
+      h+=`<input id="title" aria-label="Název" placeholder="název" value="${esc(x.title)}"><button class="ico" aria-label="Další možnosti" aria-expanded="${S.menu}" data-a="menu">⋮</button></div>`;
+      if(S.menu){
+        h+=`<div class="tools"><button data-a="colors" class="${S.colors?'on':''}">Barva</button><button data-a="pin" class="${x.pin?'on':''}">${x.pin?'Připnuto':'Připnout'}</button><button data-a="remind" class="${x.remind?'on':''}">${x.remind?when(x.remind):'Připomenout'}</button><button data-a="lock" class="${x.lock?'on':''}">${x.lock?'Zamčeno':'Zámek'}</button><button data-a="widget">Na plochu</button><button data-a="del">Do koše</button>`;
+        if(x.kind==='napad')h+='<button data-a="new" data-k="napad">+ Větev</button><button data-a="new" data-k="poznamka">+ Poznámka</button><button data-a="new" data-k="seznam">+ Seznam</button>';
+        h+='</div>';
+      }
       if(S.colors)h+='<div class="sw">'+COL.map((v,i)=>`<button aria-label="${CNAME[i]}" data-a="color" data-i="${i}" style="background:${v}"></button>`).join('')+'</div>';
       if(S.remind)h+='<div class="tools"><button data-a="rem" data-v="today">Dnes 18:00</button><button data-a="rem" data-v="tomorrow">Zítra 8:00</button><button data-a="rem" data-v="pick">Vybrat čas</button><button data-a="rem" data-v="off">Zrušit</button></div>';
       h+='</header><main>';
-      if(x.kind==='napad'&&x.kids.length)h+=`<div class="grid">${cards()}</div>`;
-      if(x.kind==='seznam'){
+      if(x.kind==='napad'){
+        if(x.kids.length)h+=`<div class="grid">${cards()}</div>`;
+        h+=x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}"><button class="dot" role="checkbox" aria-checked="${q.d}" aria-label="Hotovo" data-a="pdone" data-i="${i}" style="color:${c}">${q.d?'✓':'•'}</button>`+
+          (S.edit===i?`<textarea id="pedit" aria-label="Upravit nápad">${esc(q.t)}</textarea></div><div class="ptools"><button aria-label="Nahoru" data-a="pup">↑</button><button aria-label="Dolů" data-a="pdown">↓</button><button data-a="pbranch">Do větve</button><button style="color:#ff9d8c" data-a="pdel">${S.confirm==='pt'?'Opravdu?':'Smazat'}</button><button class="am" data-a="pok">Hotovo</button></div>`
+          :`<button class="body" data-a="pedit" data-i="${i}">${esc(q.t)}</button></div>`)).join('');
+        if(!x.points.length&&!x.kids.length)h+='<div class="pad mu">Napiš první nápad do políčka dole.</div>';
+      }else if(x.kind==='seznam'){
         h+=x.todos.map((t,i)=>`<div class="todo ${t.d?'done':''}"><button class="t" role="checkbox" aria-checked="${t.d}" data-a="tick" data-i="${i}"><span class="box" style="border-color:${c};${t.d?'background:'+c+';color:#151624':''}">${t.d?'✓':''}</span><span class="lbl">${esc(t.t)}</span></button><button aria-label="Smazat položku" class="mu" style="width:44px" data-a="untodo" data-i="${i}">✕</button></div>`).join('');
         h+='<div class="row pad"><input id="draft" aria-label="Nová položka" placeholder="nová položka" style="flex:1;min-width:0;height:44px;padding:0 12px"><button class="btn full" data-a="addtodo">Přidat</button></div>';
       }else h+=`<textarea id="text" aria-label="Text" placeholder="Piš sem…">${esc(x.text)}</textarea>`;
-      h+='</main>'+(x.kind==='napad'?addBar():'');
+      h+='</main>';
+      if(x.kind==='napad')h+=`<div class="composer"><textarea id="next" aria-label="Další nápad" placeholder="napiš další nápad…">${esc(S.draft[id]||'')}</textarea><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
     }
   }
   const sc=$('main')?$('main').scrollTop:0, same=render.last===id+S.trash;
   $('#app').innerHTML=h;
   if(same&&$('main'))$('main').scrollTop=sc;
   render.last=id+S.trash;
+  document.querySelectorAll('#pedit,#next').forEach(grow);
 }
+function grow(e){e.style.height='auto';e.style.height=Math.max(48,e.scrollHeight+2)+'px'}
+// konec úprav bodu; prázdný bod se zahodí
+function closePoint(){const x=D.items[cur()];if(S.edit!==null&&x&&x.points&&x.points[S.edit]&&!x.points[S.edit].t.trim()){x.points.splice(S.edit,1);setPoints(x)}S.edit=null;S.confirm=''}
+function movePoint(by){const x=D.items[cur()],i=S.edit,j=i+by;if(j<0||j>=x.points.length)return;[x.points[i],x.points[j]]=[x.points[j],x.points[i]];S.edit=j;setPoints(x);render()}
 function create(kind,text){
   const parent=D.items[cur()].kind==='napad'&&!S.trash?cur():'root';
   const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   D.items[id]=blank(kind,kind==='napad'?0:kind==='seznam'?4:1);
+  if(kind==='napad')D.items[id].points=[];
   if(text){D.items[id].text=text;D.items[id].title=text.slice(0,30)}
   D.items[parent].kids.push(id);save();
-  Object.assign(S,{stack:pathTo(id),q:'',tab:0,trash:false,colors:false,remind:false});render();
+  Object.assign(S,{stack:pathTo(id),q:'',tab:0,trash:false,colors:false,remind:false,menu:false,edit:null});render();
   if(!text&&$('#title'))$('#title').focus();
 }
 // prázdná nová položka se při odchodu zahodí
 function tidy(id){const x=D.items[id];if(id==='root'||!x||x.title||x.text||x.todos.length||x.kids.length||x.remind||x.lock)return;const p=parentOf(id);if(!p)return;D.items[p].kids=D.items[p].kids.filter(k=>k!==id);delete D.items[id];save()}
-function go(id){const p=pathTo(id);if(!p)return;Object.assign(S,{stack:p,q:'',colors:false,remind:false,trash:false,open:{}});render()}
+function go(id){const p=pathTo(id);if(!p)return;Object.assign(S,{stack:p,q:'',colors:false,remind:false,menu:false,edit:null,trash:false,open:{}});render()}
 function back(){
-  if(S.colors||S.remind){S.colors=S.remind=false}
+  if(S.colors||S.remind||S.menu){S.colors=S.remind=S.menu=false}
+  else if(S.edit!==null){closePoint()}
   else if(S.trash){S.trash=false}
   else if(S.stack.length>1){tidy(S.stack.pop());S.open={}}
   else if(S.upd){S.upd=false}
@@ -170,7 +206,18 @@ function wipe(id){D.items[id].kids.forEach(wipe);delete D.items[id]}
 const A={
   open:b=>go(b.dataset.id),
   new:b=>create(b.dataset.k),
-  back:()=>back(),
+  menu:()=>{S.menu=!S.menu;S.colors=S.remind=false;render()},
+  padd:()=>{const id=cur(),x=D.items[id],t=(S.draft[id]||'').trim();if(!t)return;closePoint();x.points.push({t,d:false});delete S.draft[id];setPoints(x);render();$('main').scrollTop=$('main').scrollHeight;$('#next').focus()},
+  pedit:b=>{const i=+b.dataset.i,x=D.items[cur()],q=x.points[i];closePoint();S.edit=x.points.indexOf(q);S.menu=false;render();$('#pedit').focus()},
+  pok:()=>{closePoint();render()},
+  pdone:b=>{const x=D.items[cur()],q=x.points[+b.dataset.i];q.d=!q.d;setPoints(x);render()},
+  pup:()=>movePoint(-1),
+  pdown:()=>movePoint(1),
+  pdel:()=>{if(S.confirm!=='pt'){S.confirm='pt';return render()}const x=D.items[cur()];x.points.splice(S.edit,1);S.edit=null;S.confirm='';setPoints(x);render()},
+  pbranch:()=>{const x=D.items[cur()],q=x.points[S.edit];if(!q.t.trim())return;const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),first=q.t.trim().split('\n')[0];
+    const n=blank('napad',x.color);n.title=first.slice(0,40);n.points=q.t.trim()===n.title?[]:[{t:q.t.trim(),d:q.d}];n.text=joined(n.points);
+    D.items[id]=n;x.kids.push(id);x.points.splice(S.edit,1);S.edit=null;setPoints(x);render();toast('Z nápadu je větev')},
+  back:()=>{S.menu=S.colors=S.remind=false;closePoint();back()},
   tab:b=>{S.tab=+b.dataset.i;render()},
   sort:()=>{S.sort^=1;render()},
   trash:()=>{S.trash=true;S.confirm='';render()},
@@ -189,7 +236,7 @@ const A={
     auth(id,()=>{x.lock=!x.lock;S.open[id]=true;save();render()})},
   unlock:()=>{const id=cur();auth(id,()=>{S.open[id]=true;render()})},
   widget:()=>{if(N)N.pinWidget(cur());else toast('Widgety fungují v telefonu.')},
-  del:()=>{const id=cur(),p=parentOf(id);D.items[p].kids=D.items[p].kids.filter(k=>k!==id);D.items[id].remind=0;D.trash.push({id,parent:p});S.stack.pop();S.colors=S.remind=false;save();render();toast('Přesunuto do koše')},
+  del:()=>{const id=cur(),p=parentOf(id);D.items[p].kids=D.items[p].kids.filter(k=>k!==id);D.items[id].remind=0;D.trash.push({id,parent:p});S.stack.pop();S.colors=S.remind=S.menu=false;S.edit=null;save();render();toast('Přesunuto do koše')},
   restore:b=>{const t=D.trash.find(t=>t.id===b.dataset.id);D.trash=D.trash.filter(y=>y!==t);const p=D.items[t.parent]&&pathTo(t.parent)?t.parent:'root';D.items[p].kids.push(t.id);save();render()},
   kill:b=>{const id=b.dataset.id;if(S.confirm!==id){S.confirm=id;return render()}
     D.trash=D.trash.filter(t=>t.id!==id);wipe(id);
@@ -206,6 +253,8 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='search'){S.q=t.value;$('#grid').innerHTML=cards();return}
+  if(t.id==='next'){S.draft[cur()]=t.value;grow(t);return}
+  if(t.id==='pedit'){const x=D.items[cur()];x.points[S.edit].t=t.value;setPoints(x);grow(t);return}
   if(t.id==='title'||t.id==='text'){const x=D.items[cur()];x[t.id]=t.value;x.at=Date.now();save()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='draft')addTodo()});
 
@@ -213,7 +262,7 @@ window.napBack=back;
 window.napTag=n=>{S.latest=n;if(S.asked){S.asked=false;S.msg=!n?'Nepodařilo se spojit s GitHubem.':n>+VER?'':'Máš nejnovější verzi.'}
   if(cur()==='root'&&!S.trash&&document.activeElement.id!=='search')render()};
 window.napUpd=t=>{S.msg=t;const e=$('#upd');if(e)e.textContent=t};
-window.napImported=s=>{try{const d=JSON.parse(s);if(!d.items||!d.items.root||!Array.isArray(d.trash))throw 0;D=d;save();S.stack=['root'];render();toast('Záloha obnovena')}catch(e){toast('Tohle není záloha Nápadáře.')}};
+window.napImported=s=>{try{const d=JSON.parse(s);if(!d.items||!d.items.root||!Array.isArray(d.trash))throw 0;D=d;migrate();save();S.stack=['root'];render();toast('Záloha obnovena')}catch(e){toast('Tohle není záloha Nápadáře.')}};
 // akce z widgetu nebo oznámení
 function pending(){if(!N)return;const a=N.pending();if(!a)return;const [k,v]=[a.slice(0,a.indexOf(':')),a.slice(a.indexOf(':')+1)];
   S.stack=['root'];S.trash=false;S.open={};

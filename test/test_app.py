@@ -9,23 +9,29 @@ with sync_playwright() as p:
     err = []
     g.on("pageerror", lambda e: err.append(str(e)))
     g.goto(url)
-    g.click("text=+ Nápad"); g.fill("#title", "Aplikace"); g.fill("#text", "text <b>& 'x'")
-    g.click("text=+ Seznam"); g.fill("#title", "Nákup")
-    g.fill("#draft", "mléko"); g.press("#draft", "Enter"); g.click("[data-a=tick]")
-    g.click("text=← Domů / Aplikace"); assert g.locator(".card").count() == 1
-    g.click("text=← Domů"); g.reload()
-    assert g.locator(".card b").all_inner_texts() == ["Aplikace"]
-    g.fill("#search", "mléko"); assert g.locator(".card b").all_inner_texts() == ["Nákup"]
-    g.fill("#search", ""); g.click(".card"); assert g.input_value("#text") == "text <b>& 'x'"
-    g.click("text=Do koše"); g.click("text=Koš (1)"); g.click("text=Obnovit"); g.click("text=← zpět")
-    assert g.locator(".card").count() == 1
-    g.click("text=+ Poznámka"); g.click("text=← Domů"); assert g.locator(".card").count() == 1
-    g.click(".card"); g.click("text=Zámek"); g.click("text=← Domů")
-    g.fill("#search", "mléko"); assert g.locator(".card").count() == 0
-    g.fill("#search", ""); assert "zamčeno" in g.inner_text(".card")
-    g.click(".card"); assert g.locator("text=Odemknout").count() == 1
-    g.click("text=← Domů"); g.click("text=Aktualizace"); assert "Co je nového" in g.inner_text("footer")
+    # zápis z verze 1 se rozdělí na body a nic se neztratí
+    g.evaluate("""localStorage.setItem('napadar',JSON.stringify({trash:[],items:{root:{kind:'napad',title:'',text:'',color:0,kids:['v'],todos:[],at:1},
+      v:{kind:'napad',title:'Věžař',text:'kanóny atd. demo na\\nčtverečkovém papíru\\n\\nvylepšování <b>postav</b>\\n\\n\\nrozsáhlejší mapy',color:0,kids:[],todos:[],at:2}}}))""")
+    g.reload(); g.click(".card")
+    body = lambda: g.locator(".pt .body").all_inner_texts()
+    assert len(body()) == 3 and "čtverečkovém" in body()[0] and "<b>" in body()[1], body()
+    g.fill("#next", "easter egg"); g.click("[data-a=padd]"); assert body()[-1] == "easter egg"
     g.screenshot(path="/tmp/napadar.png")
+    g.click(".pt .body >> nth=3"); g.click("[data-a=pup]"); g.fill("#pedit", "easter egg: nová mapa"); g.click("[data-a=pok]")
+    assert body()[2] == "easter egg: nová mapa", body()
+    g.click("[data-a=pdone] >> nth=0"); assert g.locator(".pt.done").count() == 1
+    g.click(".pt .body >> nth=3"); g.click("[data-a=pbranch]"); assert g.locator(".card").count() == 1 and len(body()) == 3
+    g.click(".pt .body >> nth=2"); g.click("[data-a=pdel]"); g.click("[data-a=pdel]"); assert len(body()) == 2
+    g.click("[data-a=menu]"); g.click("text=+ Seznam"); g.fill("#title", "Nákup"); g.fill("#draft", "mléko"); g.press("#draft", "Enter"); g.click("[data-a=tick]")
+    g.click("[aria-label=Zpět]"); g.click("[aria-label=Zpět]"); g.reload()
+    g.fill("#search", "mléko"); assert g.locator(".card b").all_inner_texts() == ["Nákup"]
+    g.fill("#search", "kanóny"); assert g.locator(".card b").all_inner_texts() == ["Věžař"]
+    g.fill("#search", ""); g.click("text=+ Poznámka"); g.click("[aria-label=Zpět]"); assert g.locator(".card").count() == 1
+    g.click(".card"); g.click("[data-a=menu]"); g.click("text=Zámek"); g.click("[aria-label=Zpět]")
+    g.fill("#search", "kanóny"); assert g.locator(".card").count() == 0
+    g.fill("#search", ""); g.click(".card"); assert g.locator("text=Odemknout").count() == 1
+    g.click("[aria-label=Zpět]"); g.click("[data-a=menu]") if g.locator("[data-a=menu]").count() else None
+    g.click("text=Aktualizace"); assert "Co je nového" in g.inner_text("footer")
     assert not err, err
     b.close()
 print("OK")
