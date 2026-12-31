@@ -41,6 +41,7 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .done .lbl{text-decoration:line-through;color:#a3a6c4}
 .add{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 16px;border-top:1px solid #383b5a}
 .btn{border-radius:12px;border:2px solid #f5b942;color:#f5b942;font-weight:700;padding:0 14px}
+.add .btn{padding:0 4px;font-size:14px;white-space:nowrap}
 .btn.full{background:#f5b942;color:#151624}
 footer{flex:none;background:#23253a;padding:4px 16px;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 .pad{padding:12px 16px}
@@ -113,7 +114,7 @@ function render(){
     h+=D.trash.length?D.trash.map(t=>`<div class="todo"><span class="t">${esc(D.items[t.id].title||'bez názvu')}</span><button class="am" data-a="restore" data-id="${t.id}">Obnovit</button><button style="color:#ff9d8c;margin-left:12px" data-a="kill" data-id="${t.id}">${S.confirm===t.id?'Opravdu?':'Smazat'}</button></div>`).join(''):'<div class="pad mu">Koš je prázdný.</div>';
     h+='</main>';
   }else if(id==='root'){
-    h=`<header><div class="row"><h1 style="flex:1">Nápadář</h1><button class="mu" data-a="sort">${S.sort?'A–Z':'nejnovější'}</button><button class="mu" data-a="trash">Koš (${D.trash.length})</button></div>
+    h=`<header><div class="row"><svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true" style="border-radius:9px;flex:none"><rect width="512" height="512" fill="#1c201d"/><g transform="rotate(12 256 256)" stroke="#e8e4d9" stroke-width="14" stroke-linejoin="round"><path d="M256 80C176 80 118 140 118 214c0 48 26 78 50 106 14 18 24 34 26 56h124c2-22 12-38 26-56 24-28 50-58 50-106 0-74-58-134-138-134z" fill="#f3eee6"/><path d="M194 376h124v34H194z" fill="#f5b942"/><path d="M214 414h84l-14 28h-56z" fill="#f3eee6"/><path d="M226 340l-8-90M286 340l8-90M218 250l38 26 38-26" fill="none" stroke="#8a877c" stroke-width="12"/></g></svg><h1 style="flex:1">Nápadář</h1><button class="mu" data-a="sort">${S.sort?'A–Z':'nejnovější'}</button><button class="mu" data-a="trash">Koš (${D.trash.length})</button></div>
 <input id="search" aria-label="Hledat" placeholder="hledat ve všem…" value="${esc(S.q)}">
 <div class="tabs">${['Vše','Nápady','Poznámky','Seznamy'].map((l,i)=>`<button class="${S.tab===i?'on':''}" data-a="tab" data-i="${i}">${l}</button>`).join('')}</div></header>
 <main><div class="grid" id="grid">${cards()}</div></main>${addBar()}${footer()}`;
