@@ -54,6 +54,11 @@ with sync_playwright() as p:
     g.click("[data-a=info]"); assert "Co je nového" in g.inner_text("footer"); g.click("[data-a=info]")
     assert g.locator(".updx").count() == 0; g.evaluate("napTag(999)"); g.screenshot(path="/tmp/upd.png")
     g.click(".updx"); assert "verze 999" in g.inner_text("footer"); g.click("[data-a=close]"); assert "verze 999" not in g.inner_text("footer")
+    # vložení více řádků se rozdělí na samostatné nápady ve stejném pořadí
+    g.reload(); g.click("text=+ Nápad"); g.fill("#title", "Vložené"); g.press("#title", "Enter")
+    g.evaluate("const d=new DataTransfer();d.setData('text','první\\n\\ndruhý\\r\\ntřetí\\n');document.querySelector('#next').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))")
+    assert g.locator(".pt .body").all_inner_texts() == ["první", "druhý", "třetí"]
+    g.click("[aria-label=Zpět]")
     # obrázek: vložit, přetáhnout, zvětšit, smazat
     import base64
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8IAgJ3ZB0lAAAAAElFTkSuQmCC")

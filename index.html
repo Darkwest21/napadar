@@ -74,6 +74,7 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["11","31. 12. 2026",["Vložený text s více řádky se rozdělí na samostatné nápady."]],
 ["10","31. 12. 2026",["Aktualizace jsou nenápadné: dole ↻ a i, u názvu vykřičník jen když je nová verze."]],
 ["9","31. 12. 2026",["Do nápadů jde vložit obrázek: tlačítko vedle psaní.","Obrázek přetáhneš za ≡, smažeš ✕ a klepnutím zvětšíš."]],
 ["8","31. 12. 2026",["Píše se rovnou nahoře: klepni, napiš a potvrď Enterem.","Prázdný nápad se otevře rovnou s klávesnicí. Rozepsaný text se při odchodu neztratí."]],
@@ -222,7 +223,7 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if
     const at=[...box.children].indexOf(row);render();const now=document.querySelector('.rows').children[at];slide(now,dy);buzz(12)};
   document.addEventListener('pointermove',move);['pointerup','pointercancel','lostpointercapture'].forEach(t=>document.addEventListener(t,end))});
 // nový nápad jde nahoru, hned pod řádek na psaní
-function commit(id){const x=D.items[id],t=(S.draft[id]||'').trim();delete S.draft[id];if(!t||!x||!x.points)return false;x.points.unshift({t,d:false});setPoints(x);return true}
+function commit(id){const x=D.items[id],t=(S.draft[id]||'').trim();delete S.draft[id];if(!t||!x||!x.points)return false;x.points.unshift(...t.split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>({t:l,d:false})));setPoints(x);return true}
 // prázdná položka se otevře rovnou s klávesnicí
 function ready(){const x=D.items[cur()];if(x.lock&&!S.open[cur()])return;const e=x.kind==='napad'?(x.points.length||x.kids.length?null:$('#next')):x.kind==='poznamka'&&!x.text?$('#text'):null;if(e)e.focus()}
 function create(kind,text){
@@ -320,6 +321,9 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
 document.addEventListener('beforeinput',e=>{if(e.target.id==='next'&&e.inputType==='insertLineBreak'){e.preventDefault();A.padd()}});
 // klepnutí do prázdného místa = psát
 document.addEventListener('click',e=>{if(e.target.tagName==='MAIN'&&$('#next'))$('#next').focus()});
+// vložený text o více řádcích se rovnou rozdělí
+document.addEventListener('paste',e=>{const t=e.target;if(t.id!=='next')return;const v=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(!/\n/.test(v.trim()))return;
+  e.preventDefault();S.draft[cur()]=t.value.slice(0,t.selectionStart)+v.replace(/\r/g,'')+t.value.slice(t.selectionEnd);A.padd()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&commit(cur()))render()});
 
 window.napBack=back;
