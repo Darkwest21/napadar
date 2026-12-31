@@ -2,16 +2,19 @@
 import pathlib
 from playwright.sync_api import sync_playwright
 
-url = pathlib.Path(__file__).resolve().parent.parent.joinpath("index.html").as_uri()
+html = pathlib.Path(__file__).resolve().parent.parent.joinpath("index.html").read_text(encoding="utf-8")
+# přes http, ne file:// – tam se zápis do localStorage těsně před reload občas ztratil
+url = "http://napadar.test/"
 with sync_playwright() as p:
     b = p.chromium.launch()
     g = b.new_page(viewport={"width": 390, "height": 844})
     err = []
     g.on("pageerror", lambda e: err.append(str(e)))
+    g.route(url + "**", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
     g.goto(url)
     # zápis z verze 1 se rozdělí na body a nic se neztratí
-    g.evaluate("""localStorage.setItem('napadar',JSON.stringify({trash:[],items:{root:{kind:'napad',title:'',text:'',color:0,kids:['v'],todos:[],at:1},
-      v:{kind:'napad',title:'Věžař',text:'kanóny atd. demo na\\nčtverečkovém papíru\\n\\nvylepšování <b>postav</b>\\n\\n\\nrozsáhlejší mapy',color:0,kids:[],todos:[],at:2}}}))""")
+    g.add_init_script("""if(!sessionStorage.seed){sessionStorage.seed=1;localStorage.setItem('napadar',JSON.stringify({trash:[],items:{root:{kind:'napad',title:'',text:'',color:0,kids:['v'],todos:[],at:1},
+      v:{kind:'napad',title:'Věžař',text:'kanóny atd. demo na\\nčtverečkovém papíru\\n\\nvylepšování <b>postav</b>\\n\\n\\nrozsáhlejší mapy',color:0,kids:[],todos:[],at:2}}}))}""")
     g.reload(); g.click(".card")
     body = lambda: g.locator(".pt .body").all_inner_texts()
     assert len(body()) == 3 and "čtverečkovém" in body()[0] and "<b>" in body()[1], body()
