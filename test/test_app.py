@@ -59,6 +59,17 @@ with sync_playwright() as p:
     g.evaluate("const d=new DataTransfer();d.setData('text','první\\n\\ndruhý\\r\\ntřetí\\n');document.querySelector('#next').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))")
     assert g.locator(".pt .body").all_inner_texts() == ["první", "druhý", "třetí"]
     g.click("[aria-label=Zpět]")
+    # kopírování: vše (bez škrtnutých), nebo jen zaškrtnuté
+    # zachytí text, který appka poslala do schránky
+    g.evaluate("document.addEventListener('copy',()=>{const a=document.activeElement;window.copied=a.value.slice(a.selectionStart,a.selectionEnd)})")
+    clip = lambda: g.evaluate("window.copied")
+    g.click(".card >> text=Vložené"); g.click(".pt .body >> nth=1")
+    g.click("[data-a=copy]"); assert g.inner_text("[data-a=docopy]") == "Kopírovat vše"; g.screenshot(path="/tmp/copy.png")
+    g.click("[data-a=docopy]"); assert clip() == "první\ntřetí" and g.locator(".pick").count() == 0, clip()
+    g.click("[data-a=copy]"); g.click(".pick >> nth=1"); g.click(".pick >> nth=2"); assert g.inner_text("[data-a=docopy]") == "Kopírovat vybrané (2)"
+    g.click("[data-a=docopy]"); assert clip() == "druhý\ntřetí", clip()
+    g.click("[data-a=copy]"); g.click("[aria-label=Zpět]"); assert g.locator(".pick").count() == 0 and g.locator(".grip").count() == 3
+    g.screenshot(path="/tmp/pens.png"); g.click("[aria-label=Zpět]")
     # obrázek: vložit, přetáhnout, zvětšit, smazat
     import base64
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8IAgJ3ZB0lAAAAAElFTkSuQmCC")
