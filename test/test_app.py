@@ -82,7 +82,7 @@ with sync_playwright() as p:
     g.screenshot(path="/tmp/folders.png")
     g.click("[data-a=undo]"); assert rows() == ["první", "druhý", "třetí"]
     to(1, ".card:has-text('mapa')"); g.click(".card >> text=mapa"); assert rows() == ["druhý"]
-    to(0, "#out"); assert rows() == [] ; g.click("[aria-label=Zpět]"); assert rows() == ["druhý", "první", "třetí"], rows()
+    to(0, "header [data-a=back]"); assert rows() == [] ; g.click("[aria-label=Zpět]"); assert rows() == ["druhý", "první", "třetí"], rows()
     # podržení textu: papír, přesun do složky; puštění mimo nic nezmění ani neškrtne
     g.click("[aria-label=Zpět]"); g.click(".card >> text=Vložené")
     def hold(i, sel=None, shot=False):
@@ -96,6 +96,25 @@ with sync_playwright() as p:
     hold(1); assert rows() == ["druhý", "první", "třetí"] and g.locator(".pt.done").count() == done
     hold(1, ".card:has-text('jednotky')", True); assert rows() == ["druhý", "třetí"], rows()
     g.click("[data-a=undo]"); assert len(rows()) == 3
+    # složky: pořadí drží i po úpravě a jde měnit podržením a přetažením
+    names = lambda: g.locator(".grid .card b").all_inner_texts()
+    assert names() == ["jednotky", "mapa"] or names() == ["mapa", "jednotky"], names()
+    first = names()
+    g.click(f".card >> text={first[1]}"); g.fill("#next", "změna"); g.press("#next", "Enter"); g.click("[aria-label=Zpět]"); assert names() == first, names()
+    def move_card(i, j):
+        a, z = g.locator(".grid .card").nth(i).bounding_box(), g.locator(".grid .card").nth(j).bounding_box()
+        g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
+        g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
+    move_card(1, 0); assert names() == first[::-1] and g.locator(".grid").count() == 1, names()
+    g.reload(); g.click(".card >> text=Vložené"); assert names() == first[::-1], names()
+    # ze složky ven podržením: pustit na šipku zpět
+    g.click(".card >> text=mapa"); g.fill("#next", "ven"); g.press("#next", "Enter")
+    a = g.locator(".pt .body").first.bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
+    z = g.locator("header [data-a=back]").bounding_box(); g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12)
+    assert "target" in g.get_attribute("header [data-a=back]", "class"); g.screenshot(path="/tmp/arrow.png"); g.mouse.up()
+    assert "ven" not in rows() and "canout" not in g.get_attribute("header [data-a=back]", "class")
+    g.click("[aria-label=Zpět]"); assert rows()[0] == "ven", rows()
+    g.click(".pt .body >> nth=0", position={"x": 5, "y": 5}); g.click(".pen >> nth=0"); g.click("[data-a=pdel]")
     # smazat přejetím doleva (krátké přejetí nic neudělá) a vrátit
     def swipe(i, dx):
         a = g.locator(".pt .body").nth(i).bounding_box(); x, y = a["x"] + a["width"] - 20, a["y"] + a["height"] / 2

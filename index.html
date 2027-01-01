@@ -25,6 +25,7 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:8px 16px 14px}
 .card{position:relative;margin-top:12px;min-height:50px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;border:2px solid;border-radius:14px;background:#23253a;overflow-wrap:anywhere}
 .card.folder{border-top-left-radius:0}
+.grid .card{user-select:none;-webkit-user-select:none}.card.lift{z-index:3;opacity:.9;box-shadow:0 10px 24px #000a}
 .card.folder i{position:absolute;left:-2px;top:-14px;width:62px;height:14px;border-radius:9px 9px 0 0;background:currentColor}
 .card b{color:#eeeefa;font-size:17px}
 .card small{font-size:12px}
@@ -71,7 +72,7 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 #paper{position:fixed;left:0;top:0;z-index:5;width:76px;pointer-events:none;text-align:center;filter:drop-shadow(0 8px 8px #0009)}#paper svg{display:block;width:76px;height:72px}#paper span{display:block;margin:2px -30px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
 #toast button{float:right;min-height:0;color:#f5b942;font-weight:700}
 .pt{touch-action:pan-y}.pt.swipe{background:#5a2a30}.pt.drag.into{opacity:.5}.card.target{background:#f5b942;color:#151624!important}.card.target b,.card.target small{color:#151624}
-#out{position:fixed;left:16px;right:16px;bottom:16px;z-index:1;display:none;padding:18px;text-align:center;border:2px dashed #f5b942;border-radius:14px;background:#23253a}#out.target{background:#f5b942;color:#151624}
+.ico.canout{border:2px dashed #f5b942;border-radius:12px}.ico.target{background:#f5b942;color:#151624;border-style:solid;transform:scale(1.25)}
 #toast{position:fixed;left:16px;right:16px;bottom:120px;padding:12px 16px;border-radius:12px;background:#383b5a;display:none}
 </style>
 </head>
@@ -80,6 +81,7 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["15","1. 1. 2027",["Ze složky ven: papír nebo řádek přetáhni na šipku zpět, ta se zvýrazní.","Složky a karty se už neřadí podle poslední změny. Podrž a přetáhni je, kam chceš."]],
 ["14","1. 1. 2027",["Do složky: podrž text, z řádku se stane zmuchlaný papír a přetáhneš ho do složky."]],
 ["13","1. 1. 2027",["Mazání řádku přejetím doleva nebo košem při úpravě, jde vrátit zpět.","Složky: tlačítko vedle obrázku, řádky do nich přetáhneš za ≡."]],
 ["12","1. 1. 2027",["Kopírování: ikonka nahoře v otevřeném nápadu, seznamu i poznámce. Zkopíruje vše, nebo jen zaškrtnuté.","Menší propiska."]],
@@ -112,7 +114,10 @@ function load(){
 const joined=a=>a.map(q=>(q.d?'✓ ':'• ')+(q.img?'[obrázek]':q.t)).join('\n');
 // v telefonu je obrázek soubor v appce, v prohlížeči rovnou data
 const imgSrc=n=>n.startsWith('data:')?n:'/img/'+n;
-function migrate(){Object.values(D.items).forEach(x=>{if(x.kind!=='napad'||x.points)return;
+function migrate(){
+  // jednou převezme dosavadní pořadí (podle poslední změny), dál už řadí jen ruka
+  if(!D.ord){Object.values(D.items).forEach(x=>x.kids.sort((a,b)=>D.items[b].at-D.items[a].at));D.ord=1}
+  Object.values(D.items).forEach(x=>{if(x.kind!=='napad'||x.points)return;
   x.points=(x.text||'').split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean).map(t=>({t,d:false}));x.text=joined(x.points)})}
 function setPoints(x){x.text=joined(x.points);x.at=Date.now();save()}
 function save(){const s=JSON.stringify(D);if(N)N.save(s);else localStorage.setItem('napadar',s)}
@@ -132,7 +137,7 @@ function cards(){
     if(home&&S.tab&&x.kind!==[0,'napad','poznamka','seznam'][S.tab])return false;
     if(home&&q)return (x.title+(x.lock?'':' '+x.text+' '+x.todos.map(t=>t.t).join(' '))).toLowerCase().includes(q);
     return true});
-  ids.sort((a,b)=>{const x=D.items[a],y=D.items[b];if(x.pin!==y.pin)return x.pin?-1:1;return S.sort?x.title.localeCompare(y.title,'cs'):y.at-x.at});
+  ids.sort((a,b)=>{const x=D.items[a],y=D.items[b];if(x.pin!==y.pin)return x.pin?-1:1;return S.sort?x.title.localeCompare(y.title,'cs'):0});
   if(!ids.length)return home?'<div class="pad mu" style="grid-column:1/-1">'+(q||S.tab?'Nic nenalezeno.':'Zatím tu nic není. Dole přidej první nápad, poznámku nebo seznam.')+'</div>':'';
   return ids.map(k=>{const x=D.items[k];
     const name=x.title||(!x.lock&&x.text.replace(/^[•✓] /,'').split('\n')[0].slice(0,40))||'bez názvu';
@@ -185,8 +190,6 @@ function render(){
       if(x.kind==='napad'){
         h+=`<div class="composer"><textarea id="next" rows="1" enterkeyhint="done" aria-label="Další nápad" placeholder="klepni a piš…">${esc(S.draft[id]||'')}</textarea><button class="btn" aria-label="Vložit obrázek" data-a="img"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="btn" aria-label="Nová složka" data-a="folder"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
         if(x.kids.length)h+=`<div class="grid">${cards()}</div>`;
-        const up=parentOf(id);
-        if(up&&up!=='root'&&D.items[up].kind==='napad')h+=`<div id="out">↑ Přesunout zpět do: ${esc(D.items[up].title||'bez názvu')}</div>`;
         h+='<div class="rows">'+x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}" data-i="${i}">${S.edit===null?GRIP:'<span class="grip" style="visibility:hidden">≡</span>'}`+
           (q.img?`<button class="pic" aria-label="Zvětšit obrázek" data-a="view" data-i="${i}"><img src="${esc(imgSrc(q.img))}" alt="obrázek"></button><button class="del ${S.confirm==='img'+i?'sure':''}" aria-label="Smazat obrázek" data-a="imgdel" data-i="${i}">${S.confirm==='img'+i?'Smazat?':'✕'}</button></div>`:(S.edit===i?`<textarea id="pedit" rows="1" aria-label="Upravit nápad">${esc(q.t)}</textarea><button class="ico" aria-label="Smazat řádek" data-a="pdel">🗑</button>`:`<button class="body" aria-pressed="${q.d}" data-a="pdone" data-i="${i}">${esc(q.t)}</button>`)+
           `<button class="pen ${S.edit===i?'on':''}" aria-label="${S.edit===i?'Potvrdit úpravu':'Upravit'}" aria-pressed="${S.edit===i}" data-a="pen" data-i="${i}">${pen(S.edit===i)}</button></div>`)).join('')+'</div>';
@@ -232,31 +235,52 @@ document.addEventListener('pointerdown',e=>{swiped=false;const h=e.target.closes
     if(v.type==='pointerup'&&dx<-90){buzz(12);return delPoint(+row.dataset.i)}
     row.classList.remove('swipe');row.style.transform=row.style.opacity=''};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
+// ze složky ven se pouští na šipku zpět; kolem ní je rezerva, ať se dá trefit
+const outBtn=()=>{const p=parentOf(cur());return p&&p!=='root'&&D.items[p].kind==='napad'?$('header [data-a=back]'):null};
+const hits=(c,x,y)=>{const r=c.getBoundingClientRect(),m=c.classList.contains('canout')?24:0;return x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m};
 // podržení textu: řádek se zmuchlá do papíru a ten se přetáhne do složky
 const PAPER='<svg viewBox="0 0 100 95" aria-hidden="true"><path d="M22 14L45 4L63 12L82 10L92 32L98 52L85 68L82 86L58 84L40 93L24 80L8 74L12 52L3 38L18 30Z" fill="#e9e6dc"/><path d="M22 14L45 4L40 32L18 30ZM63 12L82 10L70 38ZM98 52L85 68L66 56ZM40 93L24 80L46 66ZM3 38L18 30L30 50L12 52Z" fill="#c9c5b8"/><path d="M40 32L70 38L66 56L46 66L30 50ZM58 84L82 86L66 56Z" fill="#f7f5ee"/><path d="M45 4L40 32L70 38L63 12M18 30L40 32L30 50L46 66L66 56L70 38L92 32M8 74L30 50M66 56L58 84M46 66L58 84M85 68L66 56" fill="none" stroke="#9d998d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 let paper=null;
-document.addEventListener('touchmove',e=>{if(paper)e.preventDefault()},{passive:false});
-document.addEventListener('contextmenu',e=>{if(e.target.closest('.pt .body,.pt .pic'))e.preventDefault()});
+document.addEventListener('touchmove',e=>{if(paper||lifted)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.pt .body,.pt .pic,.grid .card'))e.preventDefault()});
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.pt .body,.pt .pic');if(!h||paper||S.sel||S.edit!==null||dragging||D.items[cur()].kind!=='napad')return;
   const row=h.closest('.pt'),pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,into=null,raf=0;
-  const targets=()=>[$('#out'),...document.querySelectorAll('main .card.folder')].filter(Boolean);
+  const out=outBtn(),targets=()=>[out,...document.querySelectorAll('main .card.folder')].filter(Boolean);
   const place=()=>{paper.style.transform=`translate(${px-38}px,${y-100}px) rotate(${(px-x0)/12}deg)`;
-    const t=targets().find(c=>{const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom})||null;
+    const t=targets().find(c=>hits(c,px,y))||null;
     if(t===into)return;if(into)into.classList.remove('target');into=t;if(t){t.classList.add('target');buzz(20)}};
   const tick=()=>{const m=$('main');if(!paper||!m)return;const r=m.getBoundingClientRect(),by=into?0:y<r.top+60?-8:y>r.bottom-60?8:0;
     if(by){m.scrollTop+=by;place()}raf=requestAnimationFrame(tick)};
   const start=()=>{if(!row.isConnected)return done();const q=D.items[cur()].points[+row.dataset.i];swiped=true;buzz(25);
     if(!targets().length){done();return toast('Nejdřív vytvoř složku (ikonka složky nahoře).')}
     paper=document.createElement('div');paper.id='paper';paper.innerHTML=PAPER+`<span>${esc(q.img?'obrázek':q.t)}</span>`;document.body.appendChild(paper);
-    const out=$('#out');if(out)out.style.display='block';row.classList.add('held');place();
+    if(out)out.classList.add('canout');row.classList.add('held');place();
     if(paper.animate)paper.firstChild.animate([{transform:'scale(2.4,.5)',opacity:.3},{transform:'scale(.8) rotate(-20deg)'},{transform:'none'}],{duration:220});
     raf=requestAnimationFrame(tick)};
   const timer=setTimeout(start,400);
   function done(){clearTimeout(timer);cancelAnimationFrame(raf);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)}
   const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(paper)place();else if(Math.hypot(px-x0,y-y0)>10)done()};
   const end=v=>{if(v.pointerId!==pid)return;done();if(!paper)return;paper.remove();paper=null;
-    const out=$('#out');if(out)out.style.display='';row.classList.remove('held');if(into)into.classList.remove('target');
-    if(into&&v.type==='pointerup'&&row.isConnected){buzz(15);movePoint(+row.dataset.i,into.id==='out'?parentOf(cur()):into.dataset.id)}};
+    if(out)out.classList.remove('canout');row.classList.remove('held');if(into)into.classList.remove('target');
+    if(into&&v.type==='pointerup'&&row.isConnected){buzz(15);movePoint(+row.dataset.i,into===out?parentOf(cur()):into.dataset.id)}};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
+// podržení karty (složky): jede pod prstem a ostatní jí uhnou; pořadí zůstane, jak ho necháš
+let lifted=null;
+document.addEventListener('pointerdown',e=>{const card=e.target.closest('.grid .card');if(!card||lifted||S.trash||(cur()==='root'&&(S.q.trim()||S.tab)))return;
+  const box=card.parentElement,pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,gx=0,gy=0,raf=0,over=null;
+  const pin=c=>!!D.items[c.dataset.id].pin;
+  const follow=()=>{const b=box.getBoundingClientRect();card.style.transform=`translate(${px-gx-b.left-(card.offsetLeft-box.offsetLeft)}px,${y-gy-b.top-(card.offsetTop-box.offsetTop)}px) scale(1.04)`};
+  const place=()=>{const t=[...box.children].find(c=>{if(c===card)return false;const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom});
+    if(t!==over){over=t;if(t&&pin(t)===pin(card)){const all=[...box.children],after=all.indexOf(t)>all.indexOf(card);box.insertBefore(card,after?t.nextSibling:t);buzz(8)}}
+    follow()};
+  const tick=()=>{const m=$('main');if(!lifted||!m)return;const r=m.getBoundingClientRect(),by=y<r.top+50?-8:y>r.bottom-50?8:0;
+    if(by){const was=m.scrollTop;m.scrollTop+=by;if(m.scrollTop!==was)place()}raf=requestAnimationFrame(tick)};
+  const start=()=>{if(!card.isConnected)return done();const r=card.getBoundingClientRect();gx=x0-r.left;gy=y0-r.top;lifted=card;swiped=true;card.classList.add('lift');buzz(25);follow();raf=requestAnimationFrame(tick)};
+  const timer=setTimeout(start,400);
+  function done(){clearTimeout(timer);cancelAnimationFrame(raf);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)}
+  const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(lifted)place();else if(Math.hypot(px-x0,y-y0)>10)done()};
+  const end=v=>{if(v.pointerId!==pid)return;done();if(!lifted)return;lifted=null;card.classList.remove('lift');card.style.transform='';if(!card.isConnected)return;
+    D.items[cur()].kids=[...box.children].map(c=>c.dataset.id);save();render()};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
 // po přejetí se nesmí spustit klepnutí (škrtnutí)
 document.addEventListener('click',e=>{if(swiped){swiped=false;e.stopPropagation();e.preventDefault()}},true);
@@ -272,9 +296,9 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if
   const row=g.parentElement,box=row.parentElement,main=$('main'),pid=e.pointerId,grab=e.clientY-row.getBoundingClientRect().top;
   let y=e.clientY,px=e.clientX,dy=0,raf=0,into=null;try{box.setPointerCapture(pid)}catch(x){}
   // kam se dá řádek pustit: složky nahoře a „zpět o úroveň výš“ dole
-  const it=D.items[cur()],out=it.kind==='napad'?$('#out'):null;if(out)out.style.display='block';
+  const it=D.items[cur()],out=it.kind==='napad'?outBtn():null;if(out)out.classList.add('canout');
   const over=()=>{if(it.kind!=='napad')return null;
-    return [out,...document.querySelectorAll('main .card.folder')].find(c=>{if(!c)return false;const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom})||null};
+    return [out,...document.querySelectorAll('main .card.folder')].find(c=>c&&hits(c,px,y))||null};
   const aim=()=>{const t=over();if(t===into)return;if(into)into.classList.remove('target');into=t;if(t){t.classList.add('target');buzz(20)}row.classList.toggle('into',!!t)};
   row.classList.add('drag');buzz(15);
   const step=top=>{const p=row.previousElementSibling,n=row.nextElementSibling;let go=null;
@@ -290,8 +314,8 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if
   const move=v=>{if(v.pointerId===pid){px=v.clientX;y=v.clientY;place()}};
   const end=v=>{if(v.pointerId!==pid||(v.type==='lostpointercapture'&&v.target!==box))return;dragging=false;cancelAnimationFrame(raf);
     ['pointermove','pointerup','pointercancel','lostpointercapture'].forEach(t=>document.removeEventListener(t,t==='pointermove'?move:end));
-    row.classList.remove('drag','into');row.style.transform='';if(out)out.style.display='';if(into)into.classList.remove('target');if(!row.isConnected)return;
-    if(into&&v.type==='pointerup'){const to=into.id==='out'?parentOf(cur()):into.dataset.id;return movePoint(+row.dataset.i,to)}
+    row.classList.remove('drag','into');row.style.transform='';if(out)out.classList.remove('canout');if(into)into.classList.remove('target');if(!row.isConnected)return;
+    if(into&&v.type==='pointerup'){const to=into===out?parentOf(cur()):into.dataset.id;return movePoint(+row.dataset.i,to)}
     const x=D.items[cur()],key=x.kind==='seznam'?'todos':'points',old=x[key];
     x[key]=[...box.children].map(c=>old[+c.dataset.i]);
     if(key==='points')setPoints(x);else save();
@@ -308,7 +332,7 @@ function create(kind,text){
   D.items[id]=blank(kind,kind==='napad'?0:kind==='seznam'?4:1);
   if(kind==='napad')D.items[id].points=[];
   if(text){D.items[id].text=text;D.items[id].title=text.slice(0,30)}
-  D.items[parent].kids.push(id);save();
+  D.items[parent].kids.unshift(id);save();
   Object.assign(S,{stack:pathTo(id),q:'',tab:0,trash:false,colors:false,remind:false,menu:false,edit:null});render();
   if(!text&&$('#title'))$('#title').focus();
 }
