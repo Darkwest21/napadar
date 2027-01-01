@@ -111,20 +111,22 @@ with sync_playwright() as p:
     # koš: přetažení, pád shora, vrácení; složka do koše a o úroveň výš
     assert not g.locator("#bin").is_visible()
     n = len(rows()); hold(1, "#bin", False); g.wait_for_timeout(300); assert len(rows()) == n - 1, rows()
-    g.click("[data-a=undo]"); assert len(rows()) == n
+    g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert len(rows()) == n
     a = g.locator(".pt .body").nth(1).bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
     g.mouse.move(195, 420, steps=8); g.wait_for_timeout(150); assert g.locator("#bin").is_visible(); g.screenshot(path="/tmp/bin.png"); g.mouse.up()
-    g.wait_for_selector("#paper", state="detached", timeout=5000); assert len(rows()) == n - 1 and not g.locator("#bin").is_visible(), rows()
-    g.click("[data-a=undo]"); assert len(rows()) == n
+    g.wait_for_selector("#paper", state="detached", timeout=5000); assert len(rows()) == n - 1 and g.locator("#bin.ok").is_visible(), rows()
+    g.wait_for_selector("#bin", state="hidden", timeout=3000)
+    g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert len(rows()) == n
     def card_to(name, sel):
         a = g.locator(f".grid .card:has-text('{name}')").bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
         z = g.locator(sel).bounding_box(); g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
+        g.wait_for_selector(".card.ghost", state="detached"); g.wait_for_selector(".fly", state="detached")
     before = names(); card_to("mapa", "#bin"); assert names() == ["jednotky"], names()
-    g.click("[data-a=undo]"); assert names() == before, names()
+    g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert names() == before, names()
     card_to("mapa", "header [data-a=back]"); assert names() == ["jednotky"]
-    g.click("[data-a=undo]"); assert names() == before, names()
+    g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert names() == before, names()
     card_to("mapa", "header [data-a=back]"); g.click("[aria-label=Zpět]"); assert "mapa" in names(), names()
-    home = names(); card_to("mapa", "#bin"); assert "mapa" not in names(); g.click("[data-a=undo]"); assert names() == home
+    home = names(); card_to("mapa", "#bin"); assert "mapa" not in names(); g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert names() == home
     card_to("mapa", "#bin"); g.click(".card >> text=Vložené"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
     # ze složky ven podržením: pustit na šipku zpět
     g.click(".card >> text=mapa"); g.fill("#next", "ven"); g.press("#next", "Enter")
