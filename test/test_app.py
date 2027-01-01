@@ -39,9 +39,9 @@ with sync_playwright() as p:
     g.click(".pt .body >> nth=0"); assert g.locator(".pt.done").count() == 1
     g.screenshot(path="/tmp/napadar.png")
     g.click(".pen >> nth=2"); g.screenshot(path="/tmp/napadar-edit.png"); g.fill("#pedit", ""); g.click(".pen >> nth=2"); assert len(body()) == 3, body()
-    g.click("[data-a=menu]"); g.click("text=+ Větev"); g.fill("#title", "Mapy"); g.fill("#next", "brod"); g.click("[data-a=padd]"); g.click("[aria-label=Zpět]")
+    g.click("[data-a=menu]"); g.click("text=+ Složka"); g.fill("#title", "Mapy"); g.fill("#next", "brod"); g.click("[data-a=padd]"); g.click("[aria-label=Zpět]")
     assert g.locator(".card b").all_inner_texts() == ["Mapy"] and g.locator(".card span").count() == 0
-    g.click(".card"); g.click("[data-a=menu]"); g.click("text=Vrátit mezi nápady"); assert len(body()) == 5 and g.locator(".card").count() == 0, body()
+    g.click(".card"); g.click("[data-a=menu]"); g.click("text=Rozpustit složku"); assert len(body()) == 5 and g.locator(".card").count() == 0, body()
     g.click("[data-a=menu]"); g.click("text=+ Seznam"); g.fill("#title", "Nákup"); g.fill("#draft", "mléko"); g.press("#draft", "Enter"); g.click("[data-a=tick]"); g.fill("#draft", "chleba"); g.press("#draft", "Enter"); drag(1, 0); assert g.locator(".todo .lbl").all_inner_texts() == ["chleba", "mléko"]
     g.click("[aria-label=Zpět]"); g.click("[aria-label=Zpět]"); g.reload()
     g.fill("#search", "mléko"); assert g.locator(".card b").all_inner_texts() == ["Nákup"]
@@ -70,6 +70,31 @@ with sync_playwright() as p:
     g.click("[data-a=docopy]"); assert clip() == "druhý\ntřetí", clip()
     g.click("[data-a=copy]"); g.click("[aria-label=Zpět]"); assert g.locator(".pick").count() == 0 and g.locator(".grip").count() == 3
     g.screenshot(path="/tmp/pens.png"); g.click("[aria-label=Zpět]")
+    # složka: vytvořit, přetáhnout do ní řádek, vrátit zpět, přesunout o úroveň výš
+    rows = lambda: g.locator(".pt .body").all_inner_texts()
+    def to(i, sel):
+        a = g.locator(".grip").nth(i).bounding_box(); g.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2); g.mouse.down()
+        z = g.locator(sel).bounding_box(); g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
+    g.click(".card >> text=Vložené"); g.click("[data-a=folder]"); assert g.locator(".card").count() == 0
+    g.fill("#next", "jednotky"); g.click("[data-a=folder]"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
+    assert g.locator(".card").count() == 2 and len(rows()) == 3
+    to(1, ".card:has-text('mapa')"); assert rows() == ["první", "třetí"] and "položek: 1" in g.inner_text(".card:has-text('mapa')"), rows()
+    g.screenshot(path="/tmp/folders.png")
+    g.click("[data-a=undo]"); assert rows() == ["první", "druhý", "třetí"]
+    to(1, ".card:has-text('mapa')"); g.click(".card >> text=mapa"); assert rows() == ["druhý"]
+    to(0, "#out"); assert rows() == [] ; g.click("[aria-label=Zpět]"); assert rows() == ["druhý", "první", "třetí"], rows()
+    # smazat přejetím doleva (krátké přejetí nic neudělá) a vrátit
+    def swipe(i, dx):
+        a = g.locator(".pt .body").nth(i).bounding_box(); x, y = a["x"] + a["width"] - 20, a["y"] + a["height"] / 2
+        g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x - dx, y, steps=10); g.mouse.up()
+    swipe(0, 50); assert len(rows()) == 3 and g.locator(".pt.done").count() == 1
+    swipe(0, 200); assert rows() == ["první", "třetí"], rows()
+    g.click("[data-a=undo]"); assert rows() == ["druhý", "první", "třetí"]
+    # koš při úpravě
+    g.click(".pen >> nth=1"); g.screenshot(path="/tmp/del.png"); g.click("[data-a=pdel]"); assert rows() == ["druhý", "třetí"]
+    g.click("[data-a=undo]"); assert len(rows()) == 3
+    g.click(".pt .body >> nth=2"); assert g.locator(".pt.done").count() == 2
+    g.click("[aria-label=Zpět]")
     # obrázek: vložit, přetáhnout, zvětšit, smazat
     import base64
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8IAgJ3ZB0lAAAAAElFTkSuQmCC")
