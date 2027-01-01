@@ -25,7 +25,8 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:8px 16px 14px}
 .card{position:relative;margin-top:12px;min-height:50px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;border:2px solid;border-radius:14px;background:#23253a;overflow-wrap:anywhere}
 .card.folder{border-top-left-radius:0}
-.grid .card{user-select:none;-webkit-user-select:none}.card.lift{z-index:3;opacity:.9;box-shadow:0 10px 24px #000a}
+.grid .card{user-select:none;-webkit-user-select:none}#bin{position:fixed;left:50%;bottom:18px;z-index:4;display:none;width:96px;height:84px;margin-left:-48px;align-items:center;justify-content:center;border:2px dashed #ff9d8c;border-radius:18px;background:#23253a;color:#ff9d8c}#bin.on{display:flex}#bin.target{background:#d9534f;color:#fff;border-style:solid;transform:scale(1.12)}
+.card.lift.into{opacity:.5}.card.lift{z-index:3;opacity:.9;box-shadow:0 10px 24px #000a}
 .card.folder i{position:absolute;left:-2px;top:-14px;width:62px;height:14px;border-radius:9px 9px 0 0;background:currentColor}
 .card b{color:#eeeefa;font-size:17px}
 .card small{font-size:12px}
@@ -78,9 +79,11 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4b8c4"/><stop offset="0.22" stop-color="#ffffff"/><stop offset="0.5" stop-color="#b4b8c4"/><stop offset="1" stop-color="#50545f"/></linearGradient><linearGradient id="pgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454956"/><stop offset="0.22" stop-color="#787d8c"/><stop offset="0.5" stop-color="#454956"/><stop offset="1" stop-color="#1c1e28"/></linearGradient><linearGradient id="pst" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#868b98"/><stop offset="0.22" stop-color="#d5d8e0"/><stop offset="0.5" stop-color="#868b98"/><stop offset="1" stop-color="#454956"/></linearGradient></defs></svg>
 <input type="file" id="pick" accept="image/*" hidden><div id="view"></div><div id="app"></div>
+<div id="bin" aria-label="Koš"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1.2 14h11.6L19 6M10 10v7M14 10v7"/></svg></div>
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["16","1. 1. 2027",["Koš dole při přetahování: papír do něj hoď nebo přetáhni, karty a složky přetáhni. Jde vrátit.","Puštěný papír padá a odráží se.","Složky a karty jde přetáhnout na šipku zpět, tím se dostanou o úroveň výš."]],
 ["15","1. 1. 2027",["Ze složky ven: papír nebo řádek přetáhni na šipku zpět, ta se zvýrazní.","Složky a karty se už neřadí podle poslední změny. Podrž a přetáhni je, kam chceš."]],
 ["14","1. 1. 2027",["Do složky: podrž text, z řádku se stane zmuchlaný papír a přetáhneš ho do složky."]],
 ["13","1. 1. 2027",["Mazání řádku přejetím doleva nebo košem při úpravě, jde vrátit zpět.","Složky: tlačítko vedle obrázku, řádky do nich přetáhneš za ≡."]],
@@ -237,49 +240,82 @@ document.addEventListener('pointerdown',e=>{swiped=false;const h=e.target.closes
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
 // ze složky ven se pouští na šipku zpět; kolem ní je rezerva, ať se dá trefit
 const outBtn=()=>{const p=parentOf(cur());return p&&p!=='root'&&D.items[p].kind==='napad'?$('header [data-a=back]'):null};
-const hits=(c,x,y)=>{const r=c.getBoundingClientRect(),m=c.classList.contains('canout')?24:0;return x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m};
+const bin=()=>$('#bin');
+// karta do koše (jde do Koše v appce, dá se vrátit) a o úroveň výš
+function trashCard(id){const p=parentOf(id),x=D.items[id],go2=()=>{const i=D.items[p].kids.indexOf(id),r=x.remind,t={id,parent:p};D.items[p].kids.splice(i,1);x.remind=0;D.trash.push(t);save();render();
+  toast('Vyhozeno do koše',()=>{if(!D.items[id]||!D.trash.includes(t))return;D.trash=D.trash.filter(y=>y!==t);x.remind=r;D.items[p].kids.splice(i,0,id);save();render()})};
+  x.lock?auth(id,go2):go2();render()}
+function outCard(id){const p=cur(),up=parentOf(p),i=D.items[p].kids.indexOf(id);D.items[p].kids.splice(i,1);D.items[up].kids.push(id);save();render();
+  toast('Přesunuto o úroveň výš',()=>{if(!D.items[id]||!D.items[up].kids.includes(id))return;D.items[up].kids=D.items[up].kids.filter(k=>k!==id);D.items[p].kids.splice(i,0,id);save();render()})}
+// puštěný papír padá, odráží se od stěn a podlahy; když spadne do koše, řádek zmizí
+function fall(el,x,y,vx,vy,rest,eaten,missed){let last=performance.now(),age=0,rot=0;
+  const draw=()=>el.style.transform=`translate(${x-38}px,${y-36}px) rotate(${rot}deg)`;
+  const step=now=>{const dt=Math.min(.032,(now-last)/1000);last=now;age+=dt;
+    const b=bin().getBoundingClientRect(),floor=innerHeight-34,was=y;
+    vy+=2600*dt;x+=vx*dt;y+=vy*dt;rot+=vx*dt*.9;
+    if(x<34){x=34;vx=-vx*.6}if(x>innerWidth-34){x=innerWidth-34;vx=-vx*.6}
+    if(vy>0&&x>b.left&&x<b.right&&was<=b.top+36&&y>=b.top)return eaten(b);
+    let still=false;if(y>floor){y=floor;vx*=.75;if(vy>260)vy=-vy*.45;else{vy=0;still=Math.abs(vx)<40}}
+    draw();if(!rest()||still||age>2.2)return missed();requestAnimationFrame(step)};
+  draw();requestAnimationFrame(step)}
+const hits=(c,x,y)=>{const r=c.getBoundingClientRect(),m=c.classList.contains('canout')?24:c.id==='bin'?10:0;return x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m};
 // podržení textu: řádek se zmuchlá do papíru a ten se přetáhne do složky
 const PAPER='<svg viewBox="0 0 100 95" aria-hidden="true"><path d="M22 14L45 4L63 12L82 10L92 32L98 52L85 68L82 86L58 84L40 93L24 80L8 74L12 52L3 38L18 30Z" fill="#e9e6dc"/><path d="M22 14L45 4L40 32L18 30ZM63 12L82 10L70 38ZM98 52L85 68L66 56ZM40 93L24 80L46 66ZM3 38L18 30L30 50L12 52Z" fill="#c9c5b8"/><path d="M40 32L70 38L66 56L46 66L30 50ZM58 84L82 86L66 56Z" fill="#f7f5ee"/><path d="M45 4L40 32L70 38L63 12M18 30L40 32L30 50L46 66L66 56L70 38L92 32M8 74L30 50M66 56L58 84M46 66L58 84M85 68L66 56" fill="none" stroke="#9d998d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 let paper=null;
 document.addEventListener('touchmove',e=>{if(paper||lifted)e.preventDefault()},{passive:false});
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.pt .body,.pt .pic,.grid .card'))e.preventDefault()});
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.pt .body,.pt .pic');if(!h||paper||S.sel||S.edit!==null||dragging||D.items[cur()].kind!=='napad')return;
-  const row=h.closest('.pt'),pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,into=null,raf=0;
-  const out=outBtn(),targets=()=>[out,...document.querySelectorAll('main .card.folder')].filter(Boolean);
+  const row=h.closest('.pt'),pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,into=null,raf=0,trail=[];
+  const out=outBtn(),targets=()=>[bin(),out,...document.querySelectorAll('main .card.folder')].filter(Boolean);
   const place=()=>{paper.style.transform=`translate(${px-38}px,${y-100}px) rotate(${(px-x0)/12}deg)`;
     const t=targets().find(c=>hits(c,px,y))||null;
     if(t===into)return;if(into)into.classList.remove('target');into=t;if(t){t.classList.add('target');buzz(20)}};
   const tick=()=>{const m=$('main');if(!paper||!m)return;const r=m.getBoundingClientRect(),by=into?0:y<r.top+60?-8:y>r.bottom-60?8:0;
     if(by){m.scrollTop+=by;place()}raf=requestAnimationFrame(tick)};
   const start=()=>{if(!row.isConnected)return done();const q=D.items[cur()].points[+row.dataset.i];swiped=true;buzz(25);
-    if(!targets().length){done();return toast('Nejdřív vytvoř složku (ikonka složky nahoře).')}
     paper=document.createElement('div');paper.id='paper';paper.innerHTML=PAPER+`<span>${esc(q.img?'obrázek':q.t)}</span>`;document.body.appendChild(paper);
-    if(out)out.classList.add('canout');row.classList.add('held');place();
+    if(out)out.classList.add('canout');bin().classList.add('on');row.classList.add('held');place();
     if(paper.animate)paper.firstChild.animate([{transform:'scale(2.4,.5)',opacity:.3},{transform:'scale(.8) rotate(-20deg)'},{transform:'none'}],{duration:220});
     raf=requestAnimationFrame(tick)};
   const timer=setTimeout(start,400);
   function done(){clearTimeout(timer);cancelAnimationFrame(raf);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)}
-  const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(paper)place();else if(Math.hypot(px-x0,y-y0)>10)done()};
-  const end=v=>{if(v.pointerId!==pid)return;done();if(!paper)return;paper.remove();paper=null;
-    if(out)out.classList.remove('canout');row.classList.remove('held');if(into)into.classList.remove('target');
-    if(into&&v.type==='pointerup'&&row.isConnected){buzz(15);movePoint(+row.dataset.i,into===out?parentOf(cur()):into.dataset.id)}};
+  const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(paper){const t=performance.now();trail=trail.filter(p=>t-p.t<90);trail.push({t,x:px,y});place()}else if(Math.hypot(px-x0,y-y0)>10)done()};
+  const end=v=>{if(v.pointerId!==pid)return;done();if(!paper)return;
+    const id=cur(),q=row.isConnected?D.items[id].points[+row.dataset.i]:null;
+    const clear=()=>{if(paper)paper.remove();paper=null;bin().classList.remove('on','target');if(out)out.classList.remove('canout');row.classList.remove('held');if(into)into.classList.remove('target')};
+    // index se hledá až na konci, ať se nesmaže jiný řádek
+    const idx=()=>row.isConnected&&cur()===id?D.items[id].points.indexOf(q):-1;
+    const eat=b=>{const a=paper.animate?paper.animate([{},{transform:`translate(${b.left+b.width/2-38}px,${b.top+b.height/2-36}px) scale(.1) rotate(220deg)`}],{duration:170,fill:'forwards'}):null;
+      const go2=()=>{const i=idx();clear();buzz(25);if(i>=0)delPoint(i)};a?a.onfinish=go2:go2()};
+    if(v.type!=='pointerup'||!q)return clear();
+    if(into===bin())return eat(into.getBoundingClientRect());
+    if(into){const to=into===out?parentOf(id):into.dataset.id,i=idx();clear();buzz(15);return movePoint(i,to)}
+    // jen podržet a pustit nic nemaže
+    if(Math.hypot(px-x0,y-y0)<30)return clear();
+    const now=performance.now(),a=trail.find(p=>now-p.t<90),z=trail[trail.length-1],dt=a&&z&&z.t>a.t?(z.t-a.t)/1000:0;
+    const lim=n=>Math.max(-1800,Math.min(1800,n));
+    fall(paper,px,y-64,dt?lim((z.x-a.x)/dt):0,dt?lim((z.y-a.y)/dt):0,()=>idx()>=0,eat,clear)};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
 // podržení karty (složky): jede pod prstem a ostatní jí uhnou; pořadí zůstane, jak ho necháš
 let lifted=null;
 document.addEventListener('pointerdown',e=>{const card=e.target.closest('.grid .card');if(!card||lifted||S.trash||(cur()==='root'&&(S.q.trim()||S.tab)))return;
-  const box=card.parentElement,pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,gx=0,gy=0,raf=0,over=null;
+  const box=card.parentElement,pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,gx=0,gy=0,raf=0,over=null,into=null;
+  const out=cur()==='root'?null:$('header [data-a=back]');
   const pin=c=>!!D.items[c.dataset.id].pin;
   const follow=()=>{const b=box.getBoundingClientRect();card.style.transform=`translate(${px-gx-b.left-(card.offsetLeft-box.offsetLeft)}px,${y-gy-b.top-(card.offsetTop-box.offsetTop)}px) scale(1.04)`};
-  const place=()=>{const t=[...box.children].find(c=>{if(c===card)return false;const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom});
+  const aim=()=>{const t=[bin(),out].find(c=>c&&hits(c,px,y))||null;
+    if(t!==into){if(into)into.classList.remove('target');into=t;if(t){t.classList.add('target');buzz(20)}card.classList.toggle('into',!!t)}};
+  const place=()=>{aim();if(into)return follow();const t=[...box.children].find(c=>{if(c===card)return false;const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom});
     if(t!==over){over=t;if(t&&pin(t)===pin(card)){const all=[...box.children],after=all.indexOf(t)>all.indexOf(card);box.insertBefore(card,after?t.nextSibling:t);buzz(8)}}
     follow()};
-  const tick=()=>{const m=$('main');if(!lifted||!m)return;const r=m.getBoundingClientRect(),by=y<r.top+50?-8:y>r.bottom-50?8:0;
+  const tick=()=>{const m=$('main');if(!lifted||!m)return;const r=m.getBoundingClientRect(),by=into?0:y<r.top+50?-8:y>r.bottom-50?8:0;
     if(by){const was=m.scrollTop;m.scrollTop+=by;if(m.scrollTop!==was)place()}raf=requestAnimationFrame(tick)};
-  const start=()=>{if(!card.isConnected)return done();const r=card.getBoundingClientRect();gx=x0-r.left;gy=y0-r.top;lifted=card;swiped=true;card.classList.add('lift');buzz(25);follow();raf=requestAnimationFrame(tick)};
+  const start=()=>{if(!card.isConnected)return done();const r=card.getBoundingClientRect();gx=x0-r.left;gy=y0-r.top;lifted=card;swiped=true;card.classList.add('lift');bin().classList.add('on');if(out)out.classList.add('canout');buzz(25);follow();raf=requestAnimationFrame(tick)};
   const timer=setTimeout(start,400);
   function done(){clearTimeout(timer);cancelAnimationFrame(raf);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)}
   const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(lifted)place();else if(Math.hypot(px-x0,y-y0)>10)done()};
-  const end=v=>{if(v.pointerId!==pid)return;done();if(!lifted)return;lifted=null;card.classList.remove('lift');card.style.transform='';if(!card.isConnected)return;
+  const end=v=>{if(v.pointerId!==pid)return;done();if(!lifted)return;lifted=null;card.classList.remove('lift','into');card.style.transform='';bin().classList.remove('on','target');if(out){out.classList.remove('canout','target')}if(!card.isConnected)return;
+    if(into&&v.type==='pointerup')return into===bin()?trashCard(card.dataset.id):outCard(card.dataset.id);
     D.items[cur()].kids=[...box.children].map(c=>c.dataset.id);save();render()};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
 // po přejetí se nesmí spustit klepnutí (škrtnutí)

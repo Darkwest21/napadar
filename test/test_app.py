@@ -88,12 +88,13 @@ with sync_playwright() as p:
     def hold(i, sel=None, shot=False):
         a = g.locator(".pt .body").nth(i).bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
         assert g.locator("#paper").count() == 1
-        z = g.locator(sel).bounding_box() if sel else {"x": 150, "y": 600, "width": 0, "height": 0}
+        z = g.locator(sel).bounding_box() if sel else {"x": 40, "y": 600, "width": 0, "height": 0}
         g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12)
         if shot: g.screenshot(path="/tmp/paper.png")
-        g.mouse.up(); assert g.locator("#paper").count() == 0
+        g.mouse.up(); g.wait_for_selector("#paper", state="detached", timeout=5000)
     done = g.locator(".pt.done").count()
-    hold(1); assert rows() == ["druhý", "první", "třetí"] and g.locator(".pt.done").count() == done
+    # puštění vlevo dole mimo koš: papír spadne vedle a nic se nestane
+    assert rows() == ["druhý", "první", "třetí"] and g.locator(".pt.done").count() == done
     hold(1, ".card:has-text('jednotky')", True); assert rows() == ["druhý", "třetí"], rows()
     g.click("[data-a=undo]"); assert len(rows()) == 3
     # složky: pořadí drží i po úpravě a jde měnit podržením a přetažením
@@ -107,6 +108,24 @@ with sync_playwright() as p:
         g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
     move_card(1, 0); assert names() == first[::-1] and g.locator(".grid").count() == 1, names()
     g.reload(); g.click(".card >> text=Vložené"); assert names() == first[::-1], names()
+    # koš: přetažení, pád shora, vrácení; složka do koše a o úroveň výš
+    assert not g.locator("#bin").is_visible()
+    n = len(rows()); hold(1, "#bin", False); g.wait_for_timeout(300); assert len(rows()) == n - 1, rows()
+    g.click("[data-a=undo]"); assert len(rows()) == n
+    a = g.locator(".pt .body").nth(1).bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
+    g.mouse.move(195, 420, steps=8); g.wait_for_timeout(150); assert g.locator("#bin").is_visible(); g.screenshot(path="/tmp/bin.png"); g.mouse.up()
+    g.wait_for_selector("#paper", state="detached", timeout=5000); assert len(rows()) == n - 1 and not g.locator("#bin").is_visible(), rows()
+    g.click("[data-a=undo]"); assert len(rows()) == n
+    def card_to(name, sel):
+        a = g.locator(f".grid .card:has-text('{name}')").bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
+        z = g.locator(sel).bounding_box(); g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
+    before = names(); card_to("mapa", "#bin"); assert names() == ["jednotky"], names()
+    g.click("[data-a=undo]"); assert names() == before, names()
+    card_to("mapa", "header [data-a=back]"); assert names() == ["jednotky"]
+    g.click("[data-a=undo]"); assert names() == before, names()
+    card_to("mapa", "header [data-a=back]"); g.click("[aria-label=Zpět]"); assert "mapa" in names(), names()
+    home = names(); card_to("mapa", "#bin"); assert "mapa" not in names(); g.click("[data-a=undo]"); assert names() == home
+    card_to("mapa", "#bin"); g.click(".card >> text=Vložené"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
     # ze složky ven podržením: pustit na šipku zpět
     g.click(".card >> text=mapa"); g.fill("#next", "ven"); g.press("#next", "Enter")
     a = g.locator(".pt .body").first.bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
