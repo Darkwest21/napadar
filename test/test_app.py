@@ -65,7 +65,7 @@ with sync_playwright() as p:
     clip = lambda: g.evaluate("window.copied")
     g.click(".card >> text=Vložené"); g.click(".pt .body >> nth=1")
     g.click("[data-a=copy]"); assert g.inner_text("[data-a=docopy]") == "Kopírovat vše"; g.screenshot(path="/tmp/copy.png")
-    g.click("[data-a=docopy]"); assert clip() == "první\ntřetí" and g.locator(".pick").count() == 0, clip()
+    g.click("[data-a=docopy]"); assert clip() == "Vložené\n- první\n- druhý (škrtnuto)\n- třetí", clip(); assert g.locator(".pick").count() == 0, clip()
     g.click("[data-a=copy]"); g.click(".pick >> nth=1"); g.click(".pick >> nth=2"); assert g.inner_text("[data-a=docopy]") == "Kopírovat vybrané (2)"
     g.click("[data-a=docopy]"); assert clip() == "druhý\ntřetí", clip()
     g.click("[data-a=copy]"); g.click("[aria-label=Zpět]"); assert g.locator(".pick").count() == 0 and g.locator(".grip").count() == 3
@@ -75,8 +75,9 @@ with sync_playwright() as p:
     def to(i, sel):
         a = g.locator(".grip").nth(i).bounding_box(); g.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2); g.mouse.down()
         z = g.locator(sel).bounding_box(); g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12); g.mouse.up()
-    g.click(".card >> text=Vložené"); g.click("[data-a=folder]"); assert g.locator(".card").count() == 0
-    g.fill("#next", "jednotky"); g.click("[data-a=folder]"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
+    g.click(".card >> text=Vložené"); g.click("[data-a=folder]"); assert g.locator(".card").count() == 0 and g.get_attribute("[data-a=folder]", "aria-pressed") == "true"
+    g.click("[data-a=folder]"); assert g.get_attribute("[data-a=folder]", "aria-pressed") == "false"
+    g.click("[data-a=folder]"); g.fill("#next","jednotky"); g.press("#next","Enter"); g.click("[data-a=folder]"); g.fill("#next","mapa"); g.press("#next","Enter")
     assert g.locator(".card").count() == 2 and len(rows()) == 3
     to(1, ".card:has-text('mapa')"); assert rows() == ["první", "třetí"] and "položek: 1" in g.inner_text(".card:has-text('mapa')"), rows()
     g.screenshot(path="/tmp/folders.png")
@@ -127,7 +128,11 @@ with sync_playwright() as p:
     g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert names() == before, names()
     card_to("mapa", "header [data-a=back]"); g.click("[aria-label=Zpět]"); assert "mapa" in names(), names()
     home = names(); card_to("mapa", "#bin"); assert "mapa" not in names(); g.click("[data-a=undo]"); g.wait_for_selector(".fly", state="detached"); assert names() == home
-    card_to("mapa", "#bin"); g.click(".card >> text=Vložené"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
+    card_to("mapa", "#bin"); g.click(".card >> text=Vložené"); g.click("[data-a=folder]"); g.fill("#next","mapa"); g.press("#next","Enter")
+    # kopírovat vše i se složkami
+    g.evaluate("document.addEventListener('copy',()=>{const a=document.activeElement;window.copied=a.value.slice(a.selectionStart,a.selectionEnd)})")
+    g.click("[data-a=copy]"); assert g.inner_text("[data-a=docopy]") == "Kopírovat vše i složky"; g.click("[data-a=docopy]")
+    t = clip(); assert t.startswith("Vložené\n- ") and "\n\nVložené › jednotky\n(prázdné)" in t and "\n\nVložené › mapa\n(prázdné)" in t, t
     # ze složky ven podržením: pustit na šipku zpět
     g.click(".card >> text=mapa"); g.fill("#next", "ven"); g.press("#next", "Enter")
     a = g.locator(".pt .body").first.bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)

@@ -52,6 +52,7 @@ main{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .pt.drag,.todo.drag{position:relative;z-index:2;background:#2d3050;border-radius:10px;box-shadow:0 6px 18px #0008}
 .composer{flex:none;display:flex;gap:8px;align-items:flex-end;padding:8px 16px;border-bottom:1px solid #383b5a}
 .composer textarea{flex:1;min-width:0;height:44px;max-height:140px;resize:none;padding:10px 14px;font-size:16px;line-height:1.4}
+.composer .btn.sel{background:#f5b942;color:#151624}.composer:has(.btn.sel) textarea{border-color:#f5b942}
 .composer .btn{height:44px;width:48px;padding:0;font-size:24px;display:flex;align-items:center;justify-content:center}
 .pic{flex:1;min-width:0;text-align:left;padding:6px 4px}.pic img{display:block;max-width:100%;max-height:180px;border-radius:10px}
 .del{flex:none;min-width:44px;height:44px;color:#a3a6c4;font-size:18px}.del.sure{color:#ff9d8c;font-size:13px}
@@ -86,6 +87,7 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["18","1. 1. 2027",["Nová složka: klepni na ikonku složky (rozsvítí se), napiš název a dej Enter.","Kopírovat vše vezme i složky, každá je nadepsaná cestou."]],
 ["17","1. 1. 2027",["Menší papír, který nevyletí z obrazovky.","Koš má víko a efekt po vyhození. Při vrácení z něj papír zase vyletí."]],
 ["16","1. 1. 2027",["Koš dole při přetahování: papír do něj hoď nebo přetáhni, karty a složky přetáhni. Jde vrátit.","Puštěný papír padá a odráží se.","Složky a karty jde přetáhnout na šipku zpět, tím se dostanou o úroveň výš."]],
 ["15","1. 1. 2027",["Ze složky ven: papír nebo řádek přetáhni na šipku zpět, ta se zvýrazní.","Složky a karty se už neřadí podle poslední změny. Podrž a přetáhni je, kam chceš."]],
@@ -165,7 +167,7 @@ function render(){
     const keep=$('main'),y=keep?keep.scrollTop:0,all=rowsOf(x);
     $('#app').innerHTML=`<header class="item" style="border-color:${COL[x.color]}"><div class="row" style="gap:4px"><button class="ico" aria-label="Zpět" data-a="back">←</button><b style="flex:1">Zaškrtni, co zkopírovat</b></div></header><main>`+
       all.map((q,i)=>`<div class="pt ${q.d?'done':''}"><button class="pick" role="checkbox" aria-checked="${S.sel.has(i)}" data-a="sel" data-i="${i}">${S.sel.has(i)?'✓':''}</button><button class="body" data-a="sel" data-i="${i}">${esc(q.t)}</button></div>`).join('')+
-      `</main><div class="add"><button class="btn full" style="flex:1" data-a="docopy">${S.sel.size?'Kopírovat vybrané ('+S.sel.size+')':'Kopírovat vše'}</button></div>`;
+      `</main><div class="add"><button class="btn full" style="flex:1" data-a="docopy">${S.sel.size?'Kopírovat vybrané ('+S.sel.size+')':(x.kind==='napad'&&x.kids.length?'Kopírovat vše i složky':'Kopírovat vše')}</button></div>`;
     $('main').scrollTop=y;return}
   if(S.trash){
     h='<header><button class="am" style="align-self:flex-start" data-a="back">← zpět</button><h1>Koš</h1></header><main>';
@@ -195,7 +197,7 @@ function render(){
       if(S.remind)h+='<div class="tools"><button data-a="rem" data-v="today">Dnes 18:00</button><button data-a="rem" data-v="tomorrow">Zítra 8:00</button><button data-a="rem" data-v="pick">Vybrat čas</button><button data-a="rem" data-v="off">Zrušit</button></div>';
       h+='</header><main>';
       if(x.kind==='napad'){
-        h+=`<div class="composer"><textarea id="next" rows="1" enterkeyhint="done" aria-label="Další nápad" placeholder="klepni a piš…">${esc(S.draft[id]||'')}</textarea><button class="btn" aria-label="Vložit obrázek" data-a="img"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="btn" aria-label="Nová složka" data-a="folder"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
+        h+=`<div class="composer"><textarea id="next" rows="1" enterkeyhint="done" aria-label="${S.fm?'Název složky':'Další nápad'}" placeholder="${S.fm?'název složky a Enter':'klepni a piš…'}">${esc(S.draft[id]||'')}</textarea><button class="btn" aria-label="Vložit obrázek" data-a="img"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="btn ${S.fm?'sel':''}" aria-label="Nová složka" aria-pressed="${!!S.fm}" data-a="folder"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button><button class="btn full" aria-label="Přidat nápad" data-a="padd">+</button></div>`;
         if(x.kids.length)h+=`<div class="grid">${cards()}</div>`;
         h+='<div class="rows">'+x.points.map((q,i)=>`<div class="pt ${q.d?'done':''}" data-i="${i}">${S.edit===null?GRIP:'<span class="grip" style="visibility:hidden">≡</span>'}`+
           (q.img?`<button class="pic" aria-label="Zvětšit obrázek" data-a="view" data-i="${i}"><img src="${esc(imgSrc(q.img))}" alt="obrázek"></button><button class="del ${S.confirm==='img'+i?'sure':''}" aria-label="Smazat obrázek" data-a="imgdel" data-i="${i}">${S.confirm==='img'+i?'Smazat?':'✕'}</button></div>`:(S.edit===i?`<textarea id="pedit" rows="1" aria-label="Upravit nápad">${esc(q.t)}</textarea><button class="ico" aria-label="Smazat řádek" data-a="pdel">🗑</button>`:`<button class="body" aria-pressed="${q.d}" data-a="pdone" data-i="${i}">${esc(q.t)}</button>`)+
@@ -220,7 +222,13 @@ function closePoint(){const x=D.items[cur()];if(S.edit!==null&&x&&x.points&&x.po
 const pen=on=>on?'<svg width="18" height="28" viewBox="22 -59 104 160" aria-hidden="true"><g transform="rotate(-65 78 20)"><rect x="4" y="18" width="20" height="4" rx="1.5" fill="url(#pch)" /><circle cx="5" cy="20" r="3.4" fill="#fff"/><path d="M20 16 L48 7 V33 L20 24 Z" fill="url(#pch)" /><rect x="47" y="5" width="36" height="30" rx="5" fill="url(#pgr)" /><rect x="54" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="62" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="70" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="83" y="6" width="5" height="28" rx="1" fill="url(#pch)" /><rect x="88" y="7" width="44" height="26" rx="2" fill="url(#pst)" /><rect x="131" y="6" width="8" height="28" rx="2" fill="url(#pch)" /><rect x="138" y="13" width="6" height="14" rx="4" fill="url(#pgr)" /><rect x="130" y="0" width="9" height="10" rx="2" fill="url(#pch)" /><path d="M134 -1 H96 Q90 -1 90 4 Q90 8 95 7 L104 5 H134 Z" fill="url(#pch)" /></g><path d="M45 89 q-5 7 -10 2 t-9 0" fill="none" stroke="#e6e7ec" stroke-width="3.2" stroke-linecap="round"/></svg>':'<svg width="18" height="28" viewBox="22 -59 104 160" aria-hidden="true"><g transform="rotate(-65 78 20)"><path d="M20 16 L48 7 V33 L20 24 Z" fill="url(#pch)" /><rect x="47" y="5" width="36" height="30" rx="5" fill="url(#pgr)" /><rect x="54" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="62" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="70" y="6" width="3" height="28" rx="1.5" fill="#00000080" /><rect x="83" y="6" width="5" height="28" rx="1" fill="url(#pch)" /><rect x="88" y="7" width="44" height="26" rx="2" fill="url(#pst)" /><rect x="131" y="6" width="8" height="28" rx="2" fill="url(#pch)" /><rect x="138" y="13" width="17" height="14" rx="4" fill="url(#pgr)" /><rect x="130" y="0" width="9" height="10" rx="2" fill="url(#pch)" /><path d="M134 -1 H96 Q90 -1 90 4 Q90 8 95 7 L104 5 H134 Z" fill="url(#pch)" /></g></svg>';
 // kopírování: bez zaškrtnutí vše neškrtnuté, jinak jen zaškrtnuté; obrázky se nekopírují
 const rowsOf=x=>x.kind==='seznam'?x.todos:(x.points||[]).filter(q=>!q.img);
-function copyText(x){const all=rowsOf(x),l=S.sel&&S.sel.size?all.filter((q,i)=>S.sel.has(i)):all.filter(q=>!q.d);return l.map(q=>q.t).join('\n')}
+function copyText(x){const all=rowsOf(x),l=S.sel&&S.sel.size?all.filter((q,i)=>S.sel.has(i)):all.filter(q=>!q.d);if(x.kind==='napad'&&!(S.sel&&S.sel.size))return x.kids.length||all.length?treeText(cur(),[]):'';return l.map(q=>q.t).join('\n')}
+// celý nápad i se složkami: každá složka má vlastní blok nadepsaný cestou, takže je jasné, co kam patří
+function treeText(id,path){const x=D.items[id],name=path.concat(x.title||'bez názvu'),head=name.join(' › ');
+  if(x.lock&&!S.open[id]&&path.length)return head+'\n(zamčeno)';
+  const rows=x.kind==='poznamka'?(x.text?[x.text]:[]):(x.kind==='seznam'?x.todos:(x.points||[]).filter(q=>!q.img)).map(q=>'- '+q.t+(q.d?' (škrtnuto)':''));
+  const kids=(x.kids||[]).map(k=>treeText(k,name));
+  return [head+(rows.length?'\n'+rows.join('\n'):kids.length?'':'\n(prázdné)'),...kids].join('\n\n')}
 function toClipboard(t){if(!t)return toast('Není co kopírovat.');
   const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();toast(ok?'Zkopírováno':'Kopírování se nepovedlo.')}
@@ -409,9 +417,10 @@ function create(kind,text){
 }
 // prázdná nová položka se při odchodu zahodí
 function tidy(id){const x=D.items[id];if(id==='root'||!x||x.title||x.text||x.todos.length||x.kids.length||x.remind||x.lock)return;const p=parentOf(id);if(!p)return;D.items[p].kids=D.items[p].kids.filter(k=>k!==id);delete D.items[id];save()}
-function go(id){const p=pathTo(id);if(!p)return;commit(cur());Object.assign(S,{stack:p,sel:null,q:'',colors:false,remind:false,menu:false,edit:null,trash:false,open:{}});render();ready()}
+function go(id){const p=pathTo(id);if(!p)return;commit(cur());Object.assign(S,{stack:p,sel:null,fm:false,q:'',colors:false,remind:false,menu:false,edit:null,trash:false,open:{}});render();ready()}
 function back(){
   if(S.sel){S.sel=null;render();return true}
+  S.fm=false;
   if($('#view').style.display==='flex'){$('#view').style.display='none';return true}
   if(S.colors||S.remind||S.menu){S.colors=S.remind=S.menu=false}
   else if(S.edit!==null){closePoint()}
@@ -430,7 +439,10 @@ const A={
   open:b=>go(b.dataset.id),
   new:b=>create(b.dataset.k),
   menu:()=>{S.menu=!S.menu;S.colors=S.remind=false;render()},
-  padd:()=>{const id=cur();closePoint();if(!commit(id))return $('#next').focus();render();$('main').scrollTop=0;$('#next').focus()},
+  padd:()=>{const id=cur();closePoint();
+    if(S.fm){const name=(S.draft[id]||'').trim().replace(/\s+/g,' ');if(!name)return $('#next').focus();
+      delete S.draft[id];S.fm=false;const k=newId(),f=blank('napad',D.items[id].color);f.title=name;f.points=[];D.items[k]=f;D.items[id].kids.push(k);D.items[id].at=Date.now();save();render();return toast('Složka „'+name+'“ vytvořena.')}
+   if(!commit(id))return $('#next').focus();render();$('main').scrollTop=0;$('#next').focus()},
   pen:b=>{const x=D.items[cur()],i=+b.dataset.i,q=x.points[i],same=S.edit===i,was=S.edit!==null&&!x.points[S.edit].t.trim();closePoint();
     if(same){if(was)toast('Prázdný nápad smazán');return render()}
     S.edit=x.points.indexOf(q);S.menu=false;render();const e=$('#pedit');e.focus();e.setSelectionRange(e.value.length,e.value.length)},
@@ -444,12 +456,10 @@ const A={
     $('main').scrollTop=$('main').scrollHeight;toast('Vráceno na konec seznamu')},
   pdel:()=>{const i=S.edit;S.edit=null;delPoint(i)},
   undo:()=>{const f=S.undo;$('#toast').style.display='none';S.undo=null;if(f)f()},
-  folder:()=>{const id=cur(),name=(S.draft[id]||'').trim().replace(/\s+/g,' ');
-    if(!name){toast('Napiš název složky a klepni na ikonku složky.');return $('#next').focus()}
-    closePoint();delete S.draft[id];const k=newId(),f=blank('napad',D.items[id].color);f.title=name;f.points=[];D.items[k]=f;D.items[id].kids.push(k);D.items[id].at=Date.now();save();render();toast('Složka vytvořena. Podrž text a přetáhni ho do ní.')},
+  folder:()=>{S.fm=!S.fm;closePoint();render();$('#next').focus()},
   copy:()=>{const x=D.items[cur()];if(x.lock&&!S.open[cur()])return;commit(cur());closePoint();S.menu=S.colors=S.remind=false;
     if(x.kind==='poznamka'){toClipboard(x.text);return render()}
-    if(!S.sel&&!rowsOf(x).length)return toast('Není co kopírovat.');S.sel=S.sel?null:new Set();render()},
+    if(!S.sel&&!rowsOf(x).length){if(!x.kids.length)return toast('Není co kopírovat.');return toClipboard(treeText(cur(),[]))}S.sel=S.sel?null:new Set();render()},
   sel:b=>{const i=+b.dataset.i;S.sel.has(i)?S.sel.delete(i):S.sel.add(i);render()},
   docopy:()=>{const t=copyText(D.items[cur()]);S.sel=null;render();toClipboard(t)},
   back:()=>{S.menu=S.colors=S.remind=false;closePoint();back()},

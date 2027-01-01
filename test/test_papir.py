@@ -16,7 +16,7 @@ with sync_playwright() as p:
         g.on("pageerror", lambda e: err.append(str(e)))
         g.route("http://napadar.test/**", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
         g.goto("http://napadar.test/")
-        g.click("text=+ Nápad"); g.fill("#title", "T"); g.fill("#next", "mapa"); g.click("[data-a=folder]")
+        g.click("text=+ Nápad"); g.fill("#title", "T"); g.click("[data-a=folder]"); g.fill("#next","mapa"); g.press("#next","Enter")
         for t in ["jedna", "dvě", "velmi dlouhá poznámka která se nevejde na jeden řádek ani omylem", "čtyři", "pět"]:
             g.fill("#next", t); g.click("[data-a=padd]")
         g.evaluate(WATCH)
