@@ -83,6 +83,19 @@ with sync_playwright() as p:
     g.click("[data-a=undo]"); assert rows() == ["první", "druhý", "třetí"]
     to(1, ".card:has-text('mapa')"); g.click(".card >> text=mapa"); assert rows() == ["druhý"]
     to(0, "#out"); assert rows() == [] ; g.click("[aria-label=Zpět]"); assert rows() == ["druhý", "první", "třetí"], rows()
+    # podržení textu: papír, přesun do složky; puštění mimo nic nezmění ani neškrtne
+    g.click("[aria-label=Zpět]"); g.click(".card >> text=Vložené")
+    def hold(i, sel=None, shot=False):
+        a = g.locator(".pt .body").nth(i).bounding_box(); g.mouse.move(a["x"] + 30, a["y"] + a["height"] / 2); g.mouse.down(); g.wait_for_timeout(550)
+        assert g.locator("#paper").count() == 1
+        z = g.locator(sel).bounding_box() if sel else {"x": 150, "y": 600, "width": 0, "height": 0}
+        g.mouse.move(z["x"] + z["width"] / 2, z["y"] + z["height"] / 2, steps=12)
+        if shot: g.screenshot(path="/tmp/paper.png")
+        g.mouse.up(); assert g.locator("#paper").count() == 0
+    done = g.locator(".pt.done").count()
+    hold(1); assert rows() == ["druhý", "první", "třetí"] and g.locator(".pt.done").count() == done
+    hold(1, ".card:has-text('jednotky')", True); assert rows() == ["druhý", "třetí"], rows()
+    g.click("[data-a=undo]"); assert len(rows()) == 3
     # smazat přejetím doleva (krátké přejetí nic neudělá) a vrátit
     def swipe(i, dx):
         a = g.locator(".pt .body").nth(i).bounding_box(); x, y = a["x"] + a["width"] - 20, a["y"] + a["height"] / 2

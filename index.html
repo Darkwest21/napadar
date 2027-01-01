@@ -67,8 +67,10 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 .pad{padding:12px 16px}
 .stack{display:flex;flex-direction:column;gap:8px}
 .lock{padding:48px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.pt .body,.pt .pic{user-select:none;-webkit-user-select:none}.pt.held{opacity:.3}
+#paper{position:fixed;left:0;top:0;z-index:5;width:76px;pointer-events:none;text-align:center;filter:drop-shadow(0 8px 8px #0009)}#paper svg{display:block;width:76px;height:72px}#paper span{display:block;margin:2px -30px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
 #toast button{float:right;min-height:0;color:#f5b942;font-weight:700}
-.pt{touch-action:pan-y}.pt.swipe{background:#5a2a30}.pt.drag.into{opacity:.5}.card.target{background:#f5b942;color:#151624!important}
+.pt{touch-action:pan-y}.pt.swipe{background:#5a2a30}.pt.drag.into{opacity:.5}.card.target{background:#f5b942;color:#151624!important}.card.target b,.card.target small{color:#151624}
 #out{position:fixed;left:16px;right:16px;bottom:16px;z-index:1;display:none;padding:18px;text-align:center;border:2px dashed #f5b942;border-radius:14px;background:#23253a}#out.target{background:#f5b942;color:#151624}
 #toast{position:fixed;left:16px;right:16px;bottom:120px;padding:12px 16px;border-radius:12px;background:#383b5a;display:none}
 </style>
@@ -78,6 +80,7 @@ footer{flex:none;font-size:13px;color:#a3a6c4;max-height:55%;overflow-y:auto}
 <div id="toast" role="status"></div>
 <script>
 const CHLOG=[
+["14","1. 1. 2027",["Do složky: podrž text, z řádku se stane zmuchlaný papír a přetáhneš ho do složky."]],
 ["13","1. 1. 2027",["Mazání řádku přejetím doleva nebo košem při úpravě, jde vrátit zpět.","Složky: tlačítko vedle obrázku, řádky do nich přetáhneš za ≡."]],
 ["12","1. 1. 2027",["Kopírování: ikonka nahoře v otevřeném nápadu, seznamu i poznámce. Zkopíruje vše, nebo jen zaškrtnuté.","Menší propiska."]],
 ["11","31. 12. 2026",["Vložený text s více řádky se rozdělí na samostatné nápady."]],
@@ -229,6 +232,32 @@ document.addEventListener('pointerdown',e=>{swiped=false;const h=e.target.closes
     if(v.type==='pointerup'&&dx<-90){buzz(12);return delPoint(+row.dataset.i)}
     row.classList.remove('swipe');row.style.transform=row.style.opacity=''};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
+// podržení textu: řádek se zmuchlá do papíru a ten se přetáhne do složky
+const PAPER='<svg viewBox="0 0 100 95" aria-hidden="true"><path d="M22 14L45 4L63 12L82 10L92 32L98 52L85 68L82 86L58 84L40 93L24 80L8 74L12 52L3 38L18 30Z" fill="#e9e6dc"/><path d="M22 14L45 4L40 32L18 30ZM63 12L82 10L70 38ZM98 52L85 68L66 56ZM40 93L24 80L46 66ZM3 38L18 30L30 50L12 52Z" fill="#c9c5b8"/><path d="M40 32L70 38L66 56L46 66L30 50ZM58 84L82 86L66 56Z" fill="#f7f5ee"/><path d="M45 4L40 32L70 38L63 12M18 30L40 32L30 50L46 66L66 56L70 38L92 32M8 74L30 50M66 56L58 84M46 66L58 84M85 68L66 56" fill="none" stroke="#9d998d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+let paper=null;
+document.addEventListener('touchmove',e=>{if(paper)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.pt .body,.pt .pic'))e.preventDefault()});
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('.pt .body,.pt .pic');if(!h||paper||S.sel||S.edit!==null||dragging||D.items[cur()].kind!=='napad')return;
+  const row=h.closest('.pt'),pid=e.pointerId,x0=e.clientX,y0=e.clientY;let px=x0,y=y0,into=null,raf=0;
+  const targets=()=>[$('#out'),...document.querySelectorAll('main .card.folder')].filter(Boolean);
+  const place=()=>{paper.style.transform=`translate(${px-38}px,${y-100}px) rotate(${(px-x0)/12}deg)`;
+    const t=targets().find(c=>{const r=c.getBoundingClientRect();return px>=r.left&&px<=r.right&&y>=r.top&&y<=r.bottom})||null;
+    if(t===into)return;if(into)into.classList.remove('target');into=t;if(t){t.classList.add('target');buzz(20)}};
+  const tick=()=>{const m=$('main');if(!paper||!m)return;const r=m.getBoundingClientRect(),by=into?0:y<r.top+60?-8:y>r.bottom-60?8:0;
+    if(by){m.scrollTop+=by;place()}raf=requestAnimationFrame(tick)};
+  const start=()=>{if(!row.isConnected)return done();const q=D.items[cur()].points[+row.dataset.i];swiped=true;buzz(25);
+    if(!targets().length){done();return toast('Nejdřív vytvoř složku (ikonka složky nahoře).')}
+    paper=document.createElement('div');paper.id='paper';paper.innerHTML=PAPER+`<span>${esc(q.img?'obrázek':q.t)}</span>`;document.body.appendChild(paper);
+    const out=$('#out');if(out)out.style.display='block';row.classList.add('held');place();
+    if(paper.animate)paper.firstChild.animate([{transform:'scale(2.4,.5)',opacity:.3},{transform:'scale(.8) rotate(-20deg)'},{transform:'none'}],{duration:220});
+    raf=requestAnimationFrame(tick)};
+  const timer=setTimeout(start,400);
+  function done(){clearTimeout(timer);cancelAnimationFrame(raf);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)}
+  const move=v=>{if(v.pointerId!==pid)return;px=v.clientX;y=v.clientY;if(paper)place();else if(Math.hypot(px-x0,y-y0)>10)done()};
+  const end=v=>{if(v.pointerId!==pid)return;done();if(!paper)return;paper.remove();paper=null;
+    const out=$('#out');if(out)out.style.display='';row.classList.remove('held');if(into)into.classList.remove('target');
+    if(into&&v.type==='pointerup'&&row.isConnected){buzz(15);movePoint(+row.dataset.i,into.id==='out'?parentOf(cur()):into.dataset.id)}};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
 // po přejetí se nesmí spustit klepnutí (škrtnutí)
 document.addEventListener('click',e=>{if(swiped){swiped=false;e.stopPropagation();e.preventDefault()}},true);
 const GRIP='<span class="grip" aria-label="Přetáhnout">≡</span>';
@@ -322,7 +351,7 @@ const A={
   undo:()=>{const f=S.undo;$('#toast').style.display='none';S.undo=null;if(f)f()},
   folder:()=>{const id=cur(),name=(S.draft[id]||'').trim().replace(/\s+/g,' ');
     if(!name){toast('Napiš název složky a klepni na ikonku složky.');return $('#next').focus()}
-    closePoint();delete S.draft[id];const k=newId(),f=blank('napad',D.items[id].color);f.title=name;f.points=[];D.items[k]=f;D.items[id].kids.push(k);D.items[id].at=Date.now();save();render();toast('Složka vytvořena. Řádky do ní přetáhneš za ≡.')},
+    closePoint();delete S.draft[id];const k=newId(),f=blank('napad',D.items[id].color);f.title=name;f.points=[];D.items[k]=f;D.items[id].kids.push(k);D.items[id].at=Date.now();save();render();toast('Složka vytvořena. Podrž text a přetáhni ho do ní.')},
   copy:()=>{const x=D.items[cur()];if(x.lock&&!S.open[cur()])return;commit(cur());closePoint();S.menu=S.colors=S.remind=false;
     if(x.kind==='poznamka'){toClipboard(x.text);return render()}
     if(!S.sel&&!rowsOf(x).length)return toast('Není co kopírovat.');S.sel=S.sel?null:new Set();render()},
